@@ -34,7 +34,11 @@ namespace WpfApp1
             InitializeComponent();
 
             var path = AppDomain.CurrentDomain.BaseDirectory + @"\Series";
-            //path = @"C:\Terminated\Series";
+
+            if (!Directory.Exists(path))
+            { 
+                path = AppDomain.CurrentDomain.BaseDirectory;
+            }
 
             var files = GetAllFiles(path);
             Debug.Print("Path: {0}", path);
