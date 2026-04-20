@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>LastAdded</RootNamespace>
+    <AssemblyName>LastAdded</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Arrioch-Senary-Drive-Drive-Windows.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>
