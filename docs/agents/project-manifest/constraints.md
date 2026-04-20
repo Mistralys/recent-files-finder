@@ -31,6 +31,14 @@
 
 ## Code Organization
 
-- All classes (`MainWindow`, `FileEntry`, `SeriesEntry`) are in a single file: `MainWindow.xaml.cs`. There is no MVVM separation, no services layer, and no dependency injection.
+- All classes (`MainWindow`, `FileEntry`, `SeriesEntry`, `MetadataStore`, `MetadataRoot`, `FileMetadata`) are in a single file: `MainWindow.xaml.cs`. There is no MVVM separation, no services layer, and no dependency injection.
 - Nullable reference types are enabled project-wide (`<Nullable>enable</Nullable>`).
 - Implicit usings are enabled (`<ImplicitUsings>enable</ImplicitUsings>`).
+
+## Metadata Storage
+
+- Per-file view count and last-watched timestamp are persisted in `.lastAdded.meta.json` in the root of the resolved target directory (`Series/` or fallback).
+- JSON keys are **relative paths** from the target directory root, using forward slashes for portability.
+- JSON is formatted with `WriteIndented = true` and `PropertyNamingPolicy = JsonNamingPolicy.CamelCase`.
+- Concurrent access (multiple instances) is handled via a read-modify-write pattern in `MetadataStore.RecordView()`. The file is re-read from disk before each write, and written with `FileShare.None`. This is adequate for a desktop tool with low concurrency; full atomicity is not guaranteed.
+- If the metadata file cannot be written (e.g., read-only media), the failure is silently swallowed — persistence is skipped but the application continues.

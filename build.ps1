@@ -5,8 +5,9 @@
 .DESCRIPTION
     - Verifies the .NET 10 SDK is installed; if not, installs it via winget.
     - Restores NuGet packages.
-    - Builds the solution in Release configuration.
-    Output lands in LastAdded\bin\Release\net10.0-windows\
+    - Publishes a framework-dependent single-file Release build for win-x64.
+    Output lands in LastAdded\bin\Release\net10.0-windows\win-x64\publish\
+    Requires .NET 10 Desktop Runtime on the target machine.
 #>
 
 Set-StrictMode -Version Latest
@@ -56,13 +57,11 @@ else {
 # ---------------------------------------------------------------------------
 # 3. Restore & Release build
 # ---------------------------------------------------------------------------
-Write-Host "`nRestoring packages..." -ForegroundColor Cyan
-dotnet restore $ProjectPath
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-Write-Host "`nBuilding Release..." -ForegroundColor Cyan
-dotnet build $ProjectPath --configuration Release --no-restore
+Write-Host "`nPublishing framework-dependent single-file Release (win-x64)..." -ForegroundColor Cyan
+$publishDir = Join-Path $PSScriptRoot 'LastAdded\bin\Release\net10.0-windows\win-x64\publish'
+if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
+dotnet publish $ProjectPath --configuration Release --runtime win-x64
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`nBuild complete." -ForegroundColor Green
-Write-Host "Output: $(Join-Path $PSScriptRoot 'LastAdded\bin\Release\net10.0-windows')"
+Write-Host "Output: $(Join-Path $PSScriptRoot 'LastAdded\bin\Release\net10.0-windows\win-x64\publish')"

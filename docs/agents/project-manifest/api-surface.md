@@ -44,18 +44,22 @@ public class SeriesEntry
 
 ---
 
-## FileEntry
+## FileEntry : INotifyPropertyChanged
 
 ```csharp
-public partial class FileEntry
+public partial class FileEntry : INotifyPropertyChanged
 {
-    public FileEntry(string file);
+    public FileEntry(string file, MetadataStore metadataStore);
+    public event PropertyChangedEventHandler? PropertyChanged;
     public string FileName { get; }
     public string SeriesName { get; }
     public string Episode { get; }         // Formatted as "S00E00"
     public DateTime CreationTime { get; }
     public string FullPath { get; }
-    public void Open();
+    public string RelativePath { get; }   // Path relative to MetadataStore.BasePath, forward slashes
+    public int ViewCount { get; }         // Read from MetadataStore; displayed in "Vues" column
+    public DateTime? LastWatched { get; } // Read from MetadataStore; stored only, not displayed
+    public void Open();                   // Opens file, records view, raises PropertyChanged(ViewCount)
 }
 ```
 
@@ -65,3 +69,41 @@ public partial class FileEntry
 |---|---|---|
 | `EpisodeRegex()` | `S(?<season>[0-9]{1,2})E(?<episode>[0-9]{1,2})` | Matches standard `S01E02` episode notation |
 | `ShortEpisodeRegex()` | `\.(?<season>[0-9])(?<episode>[0-9]{2})\.` | Matches short `.102.` episode notation |
+
+---
+
+## MetadataStore
+
+```csharp
+public class MetadataStore
+{
+    public MetadataStore(string basePath); // Resolves .lastAdded.meta.json path, loads from disk
+    public string BasePath { get; }
+    public int GetViewCount(string relativePath);
+    public DateTime? GetLastWatched(string relativePath);
+    public void RecordView(string relativePath); // Re-reads disk, increments count, sets timestamp, saves
+}
+```
+
+---
+
+## MetadataRoot
+
+```csharp
+public class MetadataRoot
+{
+    public Dictionary<string, FileMetadata> Files { get; set; }
+}
+```
+
+---
+
+## FileMetadata
+
+```csharp
+public class FileMetadata
+{
+    public int ViewCount { get; set; }
+    public DateTime? LastWatched { get; set; }
+}
+```

@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -36,6 +37,7 @@ public partial class MainWindow : Window
         var files = GetAllFiles(path);
         Debug.Print("Path: {0}", path);
 
+        var metadataStore = new MetadataStore(path);
         var fileEntries = new ObservableCollection<FileEntry>();
 
         var limit = 1000;
@@ -49,7 +51,7 @@ public partial class MainWindow : Window
                 break;
             }
 
-            var entry = new FileEntry(file);
+            var entry = new FileEntry(file, metadataStore);
             fileEntries.Add(entry);
 
             if (!series.ContainsKey(entry.SeriesName))
@@ -126,16 +128,20 @@ public class SeriesEntry
     public IReadOnlyList<FileEntry> Entries => _entries;
 }
 
-public partial class FileEntry
+public partial class FileEntry : INotifyPropertyChanged
 {
     private readonly string _file;
     private string _seriesName = "UNKNOWN";
     private int _season;
     private int _episode;
+    private readonly MetadataStore _metadataStore;
 
-    public FileEntry(string file)
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public FileEntry(string file, MetadataStore metadataStore)
     {
         _file = file;
+        _metadataStore = metadataStore;
         Parse();
     }
 
@@ -144,6 +150,9 @@ public partial class FileEntry
     public string Episode => string.Format("S{0:D2}E{1:D2}", _season, _episode);
     public DateTime CreationTime => File.GetCreationTime(_file);
     public string FullPath => _file;
+    public string RelativePath => Path.GetRelativePath(_metadataStore.BasePath, _file).Replace('\\', '/');
+    public int ViewCount => _metadataStore.GetViewCount(RelativePath);
+    public DateTime? LastWatched => _metadataStore.GetLastWatched(RelativePath);
 
     [GeneratedRegex("S(?<season>[0-9]{1,2})E(?<episode>[0-9]{1,2})", RegexOptions.IgnoreCase)]
     private static partial Regex EpisodeRegex();
@@ -179,5 +188,94 @@ public partial class FileEntry
         {
             UseShellExecute = true
         });
+        _metadataStore.RecordView(RelativePath);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ViewCount)));
+    }
+}
+
+public class MetadataRoot
+{
+    public Dictionary<string, FileMetadata> Files { get; set; } = new();
+}
+
+public class FileMetadata
+{
+    public int ViewCount { get; set; }
+    public DateTime? LastWatched { get; set; }
+}
+
+public class MetadataStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    private readonly string _jsonPath;
+    private MetadataRoot _data;
+
+    public MetadataStore(string basePath)
+    {
+        BasePath = basePath;
+        _jsonPath = Path.Combine(basePath, ".lastAdded.meta.json");
+        _data = Load();
+    }
+
+    public string BasePath { get; }
+
+    public int GetViewCount(string relativePath) =>
+        _data.Files.TryGetValue(relativePath, out var meta) ? meta.ViewCount : 0;
+
+    public DateTime? GetLastWatched(string relativePath) =>
+        _data.Files.TryGetValue(relativePath, out var meta) ? meta.LastWatched : null;
+
+    public void RecordView(string relativePath)
+    {
+        _data = Load();
+
+        if (!_data.Files.TryGetValue(relativePath, out var meta))
+        {
+            meta = new FileMetadata();
+            _data.Files[relativePath] = meta;
+        }
+
+        meta.ViewCount++;
+        meta.LastWatched = DateTime.Now;
+
+        Save();
+    }
+
+    private MetadataRoot Load()
+    {
+        try
+        {
+            if (File.Exists(_jsonPath))
+            {
+                var json = File.ReadAllText(_jsonPath);
+                return JsonSerializer.Deserialize<MetadataRoot>(json, JsonOptions) ?? new MetadataRoot();
+            }
+        }
+        catch
+        {
+            // Corrupt or unreadable — reset to empty metadata
+        }
+
+        return new MetadataRoot();
+    }
+
+    private void Save()
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(_data, JsonOptions);
+            using var stream = new FileStream(_jsonPath, FileMode.Create, FileAccess.Write, FileShare.None);
+            using var writer = new StreamWriter(stream, System.Text.Encoding.UTF8);
+            writer.Write(json);
+        }
+        catch
+        {
+            // Silently skip persistence if write fails (e.g., read-only media)
+        }
     }
 }

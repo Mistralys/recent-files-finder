@@ -22,6 +22,7 @@
                 <DataGridTextColumn x:Name="dataGridTextColumn1" Binding="{Binding SeriesName}" Header="Série" Width="200" IsReadOnly="True"/>
                 <DataGridTextColumn x:Name="dataGridTextColumn2" Binding="{Binding Episode}" Header="Épisode" Width="100" IsReadOnly="True"/>
                 <DataGridTextColumn x:Name="dataGridTextColumn3" Binding="{Binding CreationTime, StringFormat=\{0:dd.MM.yy HH:mm\}}" Header="Date" Width="100" IsReadOnly="True"/>
+                <DataGridTextColumn x:Name="dataGridTextColumn4" Binding="{Binding ViewCount}" Header="Vues" Width="60" IsReadOnly="True"/>
                 <DataGridTextColumn x:Name="dataGridTextColumn0" Binding="{Binding FileName}" Header="Fichier" Width="*" IsReadOnly="True" Visibility="Collapsed"/>
             </DataGrid.Columns>
         </DataGrid>

@@ -30,3 +30,17 @@
 1. User double-clicks a row in `FilesList`.
 2. `FilesList_MouseDoubleClick` reads the selected `FileEntry`.
 3. `FileEntry.Open()` calls `Process.Start` with `UseShellExecute = true`, opening the file in the OS-default application.
+4. `FileEntry.Open()` calls `MetadataStore.RecordView(relativePath)`:
+   - Re-reads `.lastAdded.meta.json` from disk (multi-instance support).
+   - Increments `viewCount` and sets `lastWatched` to `DateTime.Now`.
+   - Writes updated JSON back to disk (with `FileShare.None` lock).
+5. `FileEntry` raises `PropertyChanged` for `ViewCount` → DataGrid refreshes the "Vues" cell immediately.
+
+## 5. Metadata Load at Startup
+
+1. After the `Series/` path is resolved, `MainWindow()` instantiates `MetadataStore(path)`.
+2. `MetadataStore` constructor reads `.lastAdded.meta.json` from the target directory (if it exists).
+3. If the file is missing, `MetadataStore` initializes to empty metadata (no crash).
+4. If the file is corrupt or unreadable, the exception is caught and metadata resets to empty.
+5. Each `FileEntry` constructed during the scan receives the shared `MetadataStore` reference.
+6. `FileEntry.ViewCount` reads `MetadataStore.GetViewCount(relativePath)` on demand.
