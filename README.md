@@ -1,3 +1,4 @@
-# Recent Files Finder
+# Recent TV Series File Finder
 
-C# Windows application that lists most recently added files in subfolders.
+Windows application that lists most recently added files from a `Series` subfolder, organized by Series name and season with filtering capabilities.
+
