@@ -15,14 +15,13 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-          # Use preview version if 10 is still in preview
-          include-prerelease: true
+          dotnet-quality: 'preview'
 
       - name: Extract Release Notes from Changelog
         shell: pwsh
@@ -55,7 +54,7 @@ jobs:
           Compress-Archive -Path publish_output\* -DestinationPath LastAdded-win-x64.zip
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: ${{ env.RELEASE_TITLE }}
           body_path: release_notes.md
