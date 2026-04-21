@@ -44,3 +44,14 @@
 4. If the file is corrupt or unreadable, the exception is caught and metadata resets to empty.
 5. Each `FileEntry` constructed during the scan receives the shared `MetadataStore` reference.
 6. `FileEntry.ViewCount` reads `MetadataStore.GetViewCount(relativePath)` on demand.
+
+## 6. Reset Series View Counts
+
+1. User right-clicks a row in `SeriesList`.
+2. `SeriesList_PreviewMouseRightButtonDown` fires → resolves the `DataGridRow` under the cursor via `ItemsControl.ContainerFromElement` and sets `row.IsSelected = true` (provides visual feedback and primes `SelectedItem`).
+3. WPF shows the `ContextMenu` attached to `SeriesList`.
+4. User clicks "Réinitialiser les vues".
+5. `SeriesList_ResetViews_Click` reads `SeriesList.SelectedItem` as `SeriesEntry`. If no series is selected, returns early (no-op).
+6. For each `FileEntry` in `selectedSeries.Entries`, calls `entry.ResetViewCount()`:
+   - `MetadataStore.ResetView(relativePath)`: re-reads `.lastAdded.meta.json`, removes the key for that file, writes back to disk.
+   - `FileEntry` raises `PropertyChanged` for `ViewCount` → DataGrid refreshes the "Vues" cell to `0`.

@@ -17,7 +17,12 @@
             <RowDefinition Height="43"/>
             <RowDefinition/>
         </Grid.RowDefinitions>
-        <DataGrid x:Name="FilesList" AutoGenerateColumns="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ItemsSource="{Binding}" MouseDoubleClick="FilesList_MouseDoubleClick" Grid.Row="1" Grid.ColumnSpan="2" CanUserResizeRows="False">
+        <DataGrid x:Name="FilesList" AutoGenerateColumns="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ItemsSource="{Binding}" MouseDoubleClick="FilesList_MouseDoubleClick" Grid.Row="1" Grid.ColumnSpan="2" CanUserResizeRows="False" PreviewMouseRightButtonDown="FilesList_PreviewMouseRightButtonDown">
+            <DataGrid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Réinitialiser les vues" Click="FilesList_ResetViews_Click"/>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
             <DataGrid.Columns>
                 <DataGridTextColumn x:Name="dataGridTextColumn1" Binding="{Binding SeriesName}" Header="Série" Width="200" IsReadOnly="True"/>
                 <DataGridTextColumn x:Name="dataGridTextColumn2" Binding="{Binding Episode}" Header="Épisode" Width="100" IsReadOnly="True"/>

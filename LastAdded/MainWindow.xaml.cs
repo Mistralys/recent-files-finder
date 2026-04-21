@@ -22,6 +22,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        if (version != null)
+        {
+            Title += $" v{version.ToString(3)}";
+        }
+
         var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Series");
 
         if (!Directory.Exists(path))
@@ -107,6 +113,25 @@ public partial class MainWindow : Window
     {
         SeriesList.SelectedItem = null;
     }
+
+    private void FilesList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var row = ItemsControl.ContainerFromElement(FilesList, e.OriginalSource as DependencyObject) as DataGridRow;
+        if (row != null)
+        {
+            row.IsSelected = true;
+        }
+    }
+
+    private void FilesList_ResetViews_Click(object sender, RoutedEventArgs e)
+    {
+        if (FilesList.SelectedItem is not FileEntry selectedFile)
+        {
+            return;
+        }
+
+        selectedFile.ResetViewCount();
+    }
 }
 
 public class SeriesEntry
@@ -184,11 +209,28 @@ public partial class FileEntry : INotifyPropertyChanged
 
     public void Open()
     {
-        Process.Start(new ProcessStartInfo(FullPath)
+        try
         {
-            UseShellExecute = true
-        });
-        _metadataStore.RecordView(RelativePath);
+            Process.Start(new ProcessStartInfo(FullPath)
+            {
+                UseShellExecute = true
+            });
+            _metadataStore.RecordView(RelativePath);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ViewCount)));
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            System.Windows.MessageBox.Show(
+                $"No application is associated with the file extension for '{FileName}'.",
+                "Cannot Open File",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Warning);
+        }
+    }
+
+    public void ResetViewCount()
+    {
+        _metadataStore.ResetView(RelativePath);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ViewCount)));
     }
 }
@@ -243,6 +285,13 @@ public class MetadataStore
         meta.ViewCount++;
         meta.LastWatched = DateTime.Now;
 
+        Save();
+    }
+
+    public void ResetView(string relativePath)
+    {
+        _data = Load();
+        _data.Files.Remove(relativePath);
         Save();
     }
 

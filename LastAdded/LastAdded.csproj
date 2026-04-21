@@ -10,5 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
+    <ChangelogPath>$(MSBuildProjectDirectory)\..\changelog.md</ChangelogPath>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText($(ChangelogPath))), `##\s*v(?&lt;version&gt;\d+\.\d+\.\d+)`).Groups['version'].Value)</Version>
   </PropertyGroup>
 </Project>

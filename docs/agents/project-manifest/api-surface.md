@@ -19,6 +19,8 @@ public partial class MainWindow : Window
 - `FilesList_MouseDoubleClick(object sender, MouseButtonEventArgs e)` — opens selected file on double-click.
 - `SeriesList_SelectionChanged(object sender, SelectionChangedEventArgs e)` — refreshes file list filter.
 - `BtnRemoveFilter_Click(object sender, RoutedEventArgs e)` — clears series filter selection.
+- `SeriesList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)` — selects the row under the cursor on right-click (enables context menu to act on the correct series).
+- `SeriesList_ResetViews_Click(object sender, RoutedEventArgs e)` — resets view counts for all `FileEntry` objects in the selected series.
 
 **Named XAML elements:**
 
@@ -60,6 +62,7 @@ public partial class FileEntry : INotifyPropertyChanged
     public int ViewCount { get; }         // Read from MetadataStore; displayed in "Vues" column
     public DateTime? LastWatched { get; } // Read from MetadataStore; stored only, not displayed
     public void Open();                   // Opens file, records view, raises PropertyChanged(ViewCount)
+    public void ResetViewCount();          // Calls MetadataStore.ResetView, raises PropertyChanged(ViewCount)
 }
 ```
 
@@ -82,6 +85,7 @@ public class MetadataStore
     public int GetViewCount(string relativePath);
     public DateTime? GetLastWatched(string relativePath);
     public void RecordView(string relativePath); // Re-reads disk, increments count, sets timestamp, saves
+    public void ResetView(string relativePath);   // Re-reads disk, removes entry for path, saves
 }
 ```
 
