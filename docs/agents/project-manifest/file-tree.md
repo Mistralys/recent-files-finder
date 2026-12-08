@@ -15,12 +15,15 @@ recent-files-finder/
 │   ├── App.xaml                     # WPF Application definition (startup URI → MainWindow)
 │   ├── App.xaml.cs                  # Application code-behind (empty)
 │   ├── LastAdded.csproj             # SDK-style project file targeting net10.0-windows
-│   ├── MainWindow.xaml              # Main window UI: two DataGrids + filter button + Vues column
+│   ├── MainWindow.xaml              # Main window UI: two DataGrids + filter button + Vues column + export/import buttons
 │   ├── MainWindow.xaml.cs           # All application logic: MainWindow, FileEntry, SeriesEntry, MetadataStore, MetadataRoot, FileMetadata
 │   ├── bin/                         # Build output (Debug + Release)
 │   └── obj/                         # Intermediate build artifacts
 
 [Runtime-generated, not in source control]
+%LOCALAPPDATA%/LastAdded/
+└── meta-{hash}.json                 # Per-file view count and last-watched metadata; one file per library root (hash of its full path)
+
 Series/
-└── .lastAdded.meta.json             # Per-file view count and last-watched metadata; created on first file open
+└── .lastAdded.meta.json             # LEGACY (pre-1.2): read once as a migration source if no local file exists; never written anymore
 ```

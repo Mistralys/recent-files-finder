@@ -74,7 +74,7 @@ This is a small, single-file application. All logic lives in `LastAdded/MainWind
 | Manifest/code conflict | Trust manifest, flag code for fix. | MUST |
 | Missing documentation | Flag gap, do not invent facts. | MUST |
 | Untested code path | Proceed with caution, add test recommendation. | SHOULD |
-| `Series/` folder not found at runtime | Application warns and falls back to base directory — this is by design. | INFO |
+| `Series/` folder not found at runtime | Application silently falls back to the base directory (binary is placed above or inside `Series/`) — this is by design. | INFO |
 | Episode regex doesn't match | Defaults to `S00E00` — this is by design, do not treat as a bug. | INFO |
 | UI text appears in French | This is intentional. Do not translate to English unless explicitly asked. | MUST |
 | Single-file organization feels wrong | This is the established architecture. Do not refactor into multiple files unless explicitly instructed. | MUST |

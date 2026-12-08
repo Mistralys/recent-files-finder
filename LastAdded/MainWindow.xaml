@@ -20,6 +20,7 @@
         <DataGrid x:Name="FilesList" AutoGenerateColumns="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ItemsSource="{Binding}" MouseDoubleClick="FilesList_MouseDoubleClick" Grid.Row="1" Grid.ColumnSpan="2" CanUserResizeRows="False" PreviewMouseRightButtonDown="FilesList_PreviewMouseRightButtonDown">
             <DataGrid.ContextMenu>
                 <ContextMenu>
+                    <MenuItem Header="Augmenter le compteur de vues" Click="FilesList_IncreaseViews_Click"/>
                     <MenuItem Header="Réinitialiser les vues" Click="FilesList_ResetViews_Click"/>
                 </ContextMenu>
             </DataGrid.ContextMenu>
@@ -31,6 +32,10 @@
                 <DataGridTextColumn x:Name="dataGridTextColumn0" Binding="{Binding FileName}" Header="Fichier" Width="*" IsReadOnly="True" Visibility="Collapsed"/>
             </DataGrid.Columns>
         </DataGrid>
+        <StackPanel Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0,0,0">
+            <Button x:Name="BtnExport" Content="Exporter les vues…" Padding="8,2" Margin="0,0,5,0" Click="BtnExport_Click" ToolTip="Enregistrer les compteurs de vues dans un fichier JSON"/>
+            <Button x:Name="BtnImport" Content="Importer les vues…" Padding="8,2" Click="BtnImport_Click" ToolTip="Charger les compteurs de vues depuis un fichier JSON"/>
+        </StackPanel>
         <Label Content="Filtrer par série" HorizontalAlignment="Center" Margin="72,0,79,0" VerticalAlignment="Bottom" Height="33" Grid.Column="2" Width="90"/>
         <GridSplitter Grid.Column="2" Grid.Row="1" Width="5" HorizontalAlignment="Left" Background="White" />
 
