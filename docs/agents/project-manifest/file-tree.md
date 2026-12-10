@@ -22,14 +22,25 @@ recent-files-finder/
 │   ├── Arrioch-Senary-Drive-Drive-Windows.ico  # Application icon
 │   ├── FoldersWindow.xaml           # Storage folder manager dialog (also used as folder picker)
 │   ├── FoldersWindow.xaml.cs        # FoldersWindow code-behind (add / edit / remove / pick)
-│   ├── MainWindow.xaml              # Main window UI: menu bar (Fichier), file and series DataGrids, filter button, loading overlay
+│   ├── SettingsWindow.xaml          # Settings dialog (UI language, color theme)
+│   ├── SettingsWindow.xaml.cs       # SettingsWindow code-behind
+│   ├── MainWindow.xaml              # Main window UI: menu bar (File), file and series DataGrids, filter button, loading overlay
 │   ├── MainWindow.xaml.cs           # MainWindow code-behind only
 │   ├── FileEntry.cs                 # One listed file: parsed series/episode, view count, open / reveal
 │   ├── FileActionResult.cs          # Outcome of opening / revealing a file; MainWindow shows the dialogs
 │   ├── FileActionStatus.cs          # Outcome categories used by FileActionResult
 │   ├── SeriesEntry.cs               # One series and its entries
 │   ├── ScanResult.cs                # Outcome of scanning the storage folders
-│   ├── AppSettings.cs               # Settings data (storage folder list)
+│   ├── AppSettings.cs               # Settings data (storage folder list, UI language, theme)
+│   ├── Loc.cs                       # UI text lookup and active language
+│   ├── LocExtension.cs              # {local:Loc Key} XAML markup extension
+│   ├── LanguageOption.cs            # A selectable language (code + native name)
+│   ├── Theme.cs                     # Applies Light/Dark/System: Fluent ThemeMode plus the app brushes
+│   ├── ThemeOption.cs               # A selectable theme (code + localized name)
+│   ├── Resources/
+│   │   ├── Strings.resx             # UI texts, English (neutral default)
+│   │   ├── Strings.de.resx          # German translation
+│   │   └── Strings.fr.resx          # French translation
 │   ├── SettingsStore.cs             # Persists settings.json
 │   ├── MetadataStore.cs             # Per-library metadata persistence, export / import
 │   ├── MetadataRoot.cs              # Metadata JSON root (file map)
@@ -39,7 +50,7 @@ recent-files-finder/
 
 [Runtime-generated, not in source control]
 %LOCALAPPDATA%/LastAdded/
-├── settings.json                    # Configured storage folders
+├── settings.json                    # Configured storage folders, UI language and theme
 └── meta-{hash}.json                 # Per-file view count and last-watched metadata; one file per library root (hash of its full path)
 
 {configured storage folder}/

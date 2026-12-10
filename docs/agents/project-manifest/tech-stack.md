@@ -11,7 +11,7 @@
 ## Architecture
 
 - **Code-behind, two windows** — `MainWindow` carries the application logic; `FoldersWindow` (`FoldersWindow.xaml` + `.xaml.cs`) is the folder manager dialog, which also serves as a folder picker. No MVVM framework, no ViewModels, no dependency injection.
-- **Plain model and store classes** — entries, settings and metadata stores and the scan result each live in their own file in `LastAdded/`; each window has its own XAML + code-behind pair. File actions report their outcome through the `FileActionResult` record and `FileActionStatus` enum rather than showing UI.
+- **Plain model and store classes** — entries, settings and metadata stores and the scan result each live in their own file in `LastAdded/`; each window has its own XAML + code-behind pair. Light/dark theming uses the .NET 10 Fluent `Application.ThemeMode` plus theme-swapped brushes (`Theme`). UI texts come from `.resx` resources (English default, German, French) via `Loc` and `{local:Loc}`. File actions report their outcome through the `FileActionResult` record and `FileActionStatus` enum rather than showing UI.
 - **No NuGet dependencies** — the project uses only the .NET SDK and WPF framework libraries.
 - **No unit tests.**
 

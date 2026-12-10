@@ -4,7 +4,7 @@ The rules below bind every agent changing this codebase. Reference material abou
 
 ## Directory Structure
 
-- Take storage folders only from the "Dossiers…" dialog, persisted in `%LOCALAPPDATA%\LastAdded\settings.json`. Never reintroduce auto-loading of `Series/` or the executable directory (removed in v1.3.0).
+- Take storage folders only from the "Folders…" dialog, persisted in `%LOCALAPPDATA%\LastAdded\settings.json`. Never reintroduce auto-loading of `Series/` or the executable directory (removed in v1.3.0).
 - Treat a configured folder that no longer exists as skipped, and report it in the toolbar (`StatusText`).
 - Identify a series by directory hierarchy: the file's grandparent folder name is the series name, under the layout `{SeriesName}/{Season}/filename`. Merge same-named series from different folders in the series list.
 - List a file once when configured folders overlap; the first configured folder owns the file and its metadata.
@@ -37,9 +37,20 @@ The rules below bind every agent changing this codebase. Reference material abou
 - Bind UI data only in `ApplyResult`.
 - Treat a corrupt `settings.json` as "no folders"; it is overwritten on the next save.
 
+## Color Theme
+
+- Never hard-code a color in a window. Use the `DynamicResource` brushes declared in `App.xaml` (light defaults); `Theme.Apply` swaps their values for dark. Add a new brush to both `App.xaml` and `Theme.ApplyBrushes`.
+- The theme is applied through the experimental `Application.ThemeMode` (.NET 10 Fluent theme); `WPF0001` is suppressed in the csproj for that reason.
+- The `system` theme reads the Windows `AppsUseLightTheme` registry value when applied; it does not follow later Windows changes while the app runs.
+
 ## UI Language
 
-- Write UI labels in French (for example "Dernières séries ajoutées", "Série", "Épisode", "Filtrer par série"). Do not translate them unless the user asks.
+- Keep every user-visible text in `LastAdded/Resources/Strings.resx` (English, the neutral default and fallback) with `Strings.de.resx` and `Strings.fr.resx`. Add each new text to all three files under the same key.
+- Reach texts from XAML with `{local:Loc Key}` and from code with `Loc.Get` / `Loc.Format`. Never hard-code a UI string in XAML or code-behind.
+- Add a language by adding a `Strings.{code}.resx` and an entry in `Loc.Languages`. English is the default; an unknown or missing language code means English.
+- Texts resolve when a window is created. Do not rely on a language change reaching an open window; `MainWindow.ApplyLanguage` replaces the window instead.
+- Leave technical text (exception messages, the "S00E00" episode label, the `dd.MM.yy HH:mm` date format) untranslated.
+- Persist settings by read-modify-write (`Load`, change one property, `Save`) so one dialog never resets another's setting.
 
 ## Code Organization
 
@@ -57,5 +68,5 @@ The rules below bind every agent changing this codebase. Reference material abou
 - Key the JSON by relative paths from the target directory root, with forward slashes, so exports work on another PC.
 - Serialise JSON with `WriteIndented = true` and `PropertyNamingPolicy = JsonNamingPolicy.CamelCase`.
 - Perform writes as a read-modify-write: re-read the file from disk before each write and write with `FileShare.None`. Do not rely on this for full atomicity; it suits a low-concurrency desktop tool.
-- Raise `MetadataStore.SaveFailed` when the file cannot be written, and show one French warning per session in `MainWindow`. Skip persistence and keep the application running.
+- Raise `MetadataStore.SaveFailed` when the file cannot be written, and show one warning per session in `MainWindow`. Skip persistence and keep the application running.
 - Treat a corrupt or unreadable metadata file as empty in `Load()` without reporting it to the user (debug output only); it is overwritten on the next save.

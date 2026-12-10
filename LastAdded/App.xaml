@@ -4,6 +4,11 @@
              xmlns:local="clr-namespace:LastAdded"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-         
+        <!-- Light defaults; Theme.Apply replaces these to match the active theme. -->
+        <SolidColorBrush x:Key="LoadingOverlayBrush" Color="#E6FFFFFF"/>
+        <SolidColorBrush x:Key="StatusErrorBrush" Color="#FFB00020"/>
+        <SolidColorBrush x:Key="SplitterBrush" Color="#FFFFFFFF"/>
+        <SolidColorBrush x:Key="GridBorderBrush" Color="#FF688CAF"/>
+        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#FF808080"/>
     </Application.Resources>
 </Application>

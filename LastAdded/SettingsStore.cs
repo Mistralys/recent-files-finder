@@ -40,6 +40,8 @@ public class SettingsStore
                 var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), JsonOptions);
                 if (settings?.Folders is not null)
                 {
+                    settings.Language = Loc.Normalize(settings.Language);
+                    settings.Theme = LastAdded.Theme.Normalize(settings.Theme);
                     settings.Folders = settings.Folders
                         .Where(folder => !string.IsNullOrWhiteSpace(folder))
                         .Select(NormalizeFolder)

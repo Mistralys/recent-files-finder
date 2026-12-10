@@ -5,16 +5,18 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:LastAdded"
         mc:Ignorable="d"
-        Title="Dernières séries ajoutées" Height="660.899" Width="917.915" Loaded="Window_Loaded">
+        Title="{local:Loc Main_Title}" Height="660.899" Width="1102" Loaded="Window_Loaded">
     <DockPanel>
     <Menu x:Name="MainMenu" DockPanel.Dock="Top">
-        <MenuItem Header="_Fichier">
-            <MenuItem Header="_Dossiers…" Click="MenuFolders_Click" ToolTip="Gérer les dossiers de stockage"/>
+        <MenuItem Header="{local:Loc Menu_File}">
+            <MenuItem Header="{local:Loc Menu_Folders}" Click="MenuFolders_Click" ToolTip="{local:Loc Menu_Folders_Tip}"/>
             <Separator/>
-            <MenuItem Header="_Exporter les vues…" Click="MenuExport_Click" ToolTip="Enregistrer les compteurs de vues dans un fichier JSON"/>
-            <MenuItem Header="_Importer les vues…" Click="MenuImport_Click" ToolTip="Charger les compteurs de vues depuis un fichier JSON"/>
+            <MenuItem Header="{local:Loc Menu_Export}" Click="MenuExport_Click" ToolTip="{local:Loc Menu_Export_Tip}"/>
+            <MenuItem Header="{local:Loc Menu_Import}" Click="MenuImport_Click" ToolTip="{local:Loc Menu_Import_Tip}"/>
             <Separator/>
-            <MenuItem Header="_Quitter" Click="MenuExit_Click"/>
+            <MenuItem Header="{local:Loc Menu_Settings}" Click="MenuSettings_Click" ToolTip="{local:Loc Menu_Settings_Tip}"/>
+            <Separator/>
+            <MenuItem Header="{local:Loc Menu_Exit}" Click="MenuExit_Click"/>
         </MenuItem>
     </Menu>
     <Grid RenderTransformOrigin="0.502,0.221" Margin="0">
@@ -31,40 +33,40 @@
         <DataGrid x:Name="FilesList" AutoGenerateColumns="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ItemsSource="{Binding}" MouseDoubleClick="FilesList_MouseDoubleClick" PreviewKeyDown="FilesList_PreviewKeyDown" Grid.Row="1" Grid.ColumnSpan="2" CanUserResizeRows="False" PreviewMouseRightButtonDown="FilesList_PreviewMouseRightButtonDown">
             <DataGrid.ContextMenu>
                 <ContextMenu>
-                    <MenuItem Header="Augmenter le compteur de vues" Click="FilesList_IncreaseViews_Click"/>
-                    <MenuItem Header="Réinitialiser les vues" Click="FilesList_ResetViews_Click"/>
+                    <MenuItem Header="{local:Loc Ctx_IncreaseViews}" Click="FilesList_IncreaseViews_Click"/>
+                    <MenuItem Header="{local:Loc Ctx_ResetViews}" Click="FilesList_ResetViews_Click"/>
                     <Separator/>
-                    <MenuItem Header="Afficher dans l'Explorateur" Click="FilesList_RevealInExplorer_Click"/>
+                    <MenuItem Header="{local:Loc Ctx_Reveal}" Click="FilesList_RevealInExplorer_Click"/>
                 </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>
-                <DataGridTextColumn x:Name="dataGridTextColumn1" Binding="{Binding SeriesName}" Header="Série" Width="200" IsReadOnly="True"/>
-                <DataGridTextColumn x:Name="dataGridTextColumn2" Binding="{Binding Episode}" Header="Épisode" Width="100" IsReadOnly="True"/>
-                <DataGridTextColumn x:Name="dataGridTextColumn3" Binding="{Binding CreationTime, StringFormat=\{0:dd.MM.yy HH:mm\}}" Header="Date" Width="100" IsReadOnly="True"/>
-                <DataGridTextColumn x:Name="dataGridTextColumn4" Binding="{Binding ViewCount}" Header="Vues" Width="60" IsReadOnly="True"/>
-                <DataGridTextColumn x:Name="dataGridTextColumn0" Binding="{Binding FileName}" Header="Fichier" Width="*" IsReadOnly="True" Visibility="Collapsed"/>
+                <DataGridTextColumn x:Name="dataGridTextColumn1" Binding="{Binding SeriesName}" Header="{local:Loc Col_Series}" Width="*" MinWidth="120" IsReadOnly="True"/>
+                <DataGridTextColumn x:Name="dataGridTextColumn2" Binding="{Binding Episode}" Header="{local:Loc Col_Episode}" Width="100" IsReadOnly="True"/>
+                <DataGridTextColumn x:Name="dataGridTextColumn3" Binding="{Binding CreationTime, StringFormat=\{0:dd.MM.yy HH:mm\}}" Header="{local:Loc Col_Date}" Width="100" IsReadOnly="True"/>
+                <DataGridTextColumn x:Name="dataGridTextColumn4" Binding="{Binding ViewCount}" Header="{local:Loc Col_Views}" Width="60" IsReadOnly="True"/>
+                <DataGridTextColumn x:Name="dataGridTextColumn0" Binding="{Binding FileName}" Header="{local:Loc Col_File}" Width="200" IsReadOnly="True" Visibility="Collapsed"/>
             </DataGrid.Columns>
         </DataGrid>
-        <Label Content="Filtrer par série" HorizontalAlignment="Center" Margin="72,0,79,0" VerticalAlignment="Bottom" Height="33" Grid.Column="2" Width="90"/>
-        <GridSplitter Grid.Column="2" Grid.Row="1" Width="5" HorizontalAlignment="Left" Background="White" />
+        <Label Content="{local:Loc Filter_Label}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Height="33" Grid.Column="2"/>
+        <GridSplitter Grid.Column="2" Grid.Row="1" Width="5" HorizontalAlignment="Left" Background="{DynamicResource SplitterBrush}" />
 
-        <DataGrid x:Name="SeriesList" AutoGenerateColumns="False" Grid.Column="2" Grid.ColumnSpan="2" Margin="5,0,0,0" Grid.Row="1" ItemsSource="{Binding}" SelectionChanged="SeriesList_SelectionChanged" BorderBrush="#FF688CAF" GridLinesVisibility="None" CanUserResizeRows="False">
+        <DataGrid x:Name="SeriesList" AutoGenerateColumns="False" Grid.Column="2" Grid.ColumnSpan="2" Margin="5,0,0,0" Grid.Row="1" ItemsSource="{Binding}" SelectionChanged="SeriesList_SelectionChanged" BorderBrush="{DynamicResource GridBorderBrush}" GridLinesVisibility="None" CanUserResizeRows="False">
             <DataGrid.Columns>
-                <DataGridTextColumn Binding="{Binding Name}" IsReadOnly="True" Header="Série"/>
+                <DataGridTextColumn Binding="{Binding Name}" IsReadOnly="True" Header="{local:Loc Col_Series}"/>
             </DataGrid.Columns>
         </DataGrid>
-        <TextBlock x:Name="StatusText" Grid.Row="0" Grid.Column="1" Margin="10,0,5,0" VerticalAlignment="Center" Foreground="#FFB00020" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
+        <TextBlock x:Name="StatusText" Grid.Row="0" Grid.Column="1" Margin="10,0,5,0" VerticalAlignment="Center" Foreground="{DynamicResource StatusErrorBrush}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
         <Button x:Name="BtnRemoveFilter" Content="X" Grid.Column="3" HorizontalAlignment="Right" Margin="0,12,10,11" VerticalAlignment="Center" Padding="6,1" Height="20" Width="21" Click="BtnRemoveFilter_Click"/>
 
-        <TextBlock x:Name="EmptyStateText" Grid.Row="1" Grid.ColumnSpan="4" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Foreground="Gray" FontSize="14"
-                   Text="Aucun dossier configuré.&#10;Utilisez le menu Fichier ▸ Dossiers… pour ajouter un dossier de séries."/>
+        <TextBlock x:Name="EmptyStateText" Grid.Row="1" Grid.ColumnSpan="4" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="14"
+                   Text="{local:Loc EmptyState}"/>
 
         <!-- Loader: visible from the first frame until the scan completes; also blocks input meanwhile. -->
-        <Border x:Name="LoadingOverlay" Grid.RowSpan="2" Grid.ColumnSpan="4" Background="#E6FFFFFF" Visibility="Visible">
+        <Border x:Name="LoadingOverlay" Grid.RowSpan="2" Grid.ColumnSpan="4" Background="{DynamicResource LoadingOverlayBrush}" Visibility="Visible">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="260">
-                <TextBlock Text="Chargement des séries…" FontSize="16" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                <TextBlock Text="{local:Loc Loading_Title}" FontSize="16" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                 <ProgressBar IsIndeterminate="True" Height="8"/>
-                <TextBlock x:Name="LoadingCountText" HorizontalAlignment="Center" Margin="0,10,0,0" Foreground="Gray"/>
+                <TextBlock x:Name="LoadingCountText" HorizontalAlignment="Center" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
             </StackPanel>
         </Border>
     </Grid>

@@ -70,6 +70,75 @@ public partial class MainWindow : Window
         await ShowFoldersDialogAsync();
     }
 
+    private void MenuSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var settings = _settingsStore.Load();
+        var dialog = new SettingsWindow(settings.Language, settings.Theme) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var languageChanged = dialog.SelectedLanguage != settings.Language;
+        var themeChanged = dialog.SelectedTheme != settings.Theme;
+        if (!languageChanged && !themeChanged)
+        {
+            return;
+        }
+
+        settings.Language = dialog.SelectedLanguage;
+        settings.Theme = dialog.SelectedTheme;
+        try
+        {
+            _settingsStore.Save(settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The choices still apply for this session; they just will not be remembered.
+            MessageBox.Show(
+                this,
+                Loc.Format("SettingsSaveFailed_Text", _settingsStore.StoragePath, ex.Message),
+                Loc.Get("SettingsSaveFailed_Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
+        // The theme is application-wide and applies live; it needs no window replacement.
+        if (themeChanged)
+        {
+            Theme.Apply(settings.Theme);
+        }
+
+        if (languageChanged)
+        {
+            ApplyLanguage(settings.Language);
+        }
+    }
+
+    /// <summary>
+    /// Texts are resolved when a window is created, so switching language replaces this window with a
+    /// fresh one (which reloads the series) instead of patching every control.
+    /// </summary>
+    private void ApplyLanguage(string language)
+    {
+        Loc.SetLanguage(language);
+
+        var replacement = new MainWindow
+        {
+            Left = Left,
+            Top = Top,
+            Width = Width,
+            Height = Height,
+            WindowState = WindowState,
+            WindowStartupLocation = WindowStartupLocation.Manual
+        };
+
+        // Show the replacement before closing this window so the application is never windowless.
+        Application.Current.MainWindow = replacement;
+        replacement.Show();
+        Close();
+    }
+
     private void MenuExit_Click(object sender, RoutedEventArgs e)
     {
         Close();
@@ -82,13 +151,16 @@ public partial class MainWindow : Window
         {
             try
             {
-                _settingsStore.Save(new AppSettings { Folders = dialog.Folders.ToList() });
+                // Keep the other settings (language) as saved; only the folder list changes here.
+                var settings = _settingsStore.Load();
+                settings.Folders = dialog.Folders.ToList();
+                _settingsStore.Save(settings);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 MessageBox.Show(
-                    $"Impossible d'enregistrer la liste des dossiers :\n{_settingsStore.StoragePath}\n\n{ex.Message}",
-                    "Dossiers non enregistrés",
+                    Loc.Format("FoldersSaveFailed_Text", _settingsStore.StoragePath, ex.Message),
+                    Loc.Get("FoldersSaveFailed_Title"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
@@ -115,7 +187,7 @@ public partial class MainWindow : Window
             {
                 if (version == _loadVersion)
                 {
-                    LoadingCountText.Text = found == 1 ? "1 fichier trouvé" : $"{found} fichiers trouvés";
+                    LoadingCountText.Text = found == 1 ? Loc.Get("Loading_Count_One") : Loc.Format("Loading_Count_Many", found);
                 }
             });
             var result = await Task.Run(() => ScanFolders(folders, progress));
@@ -133,8 +205,8 @@ public partial class MainWindow : Window
             if (version == _loadVersion)
             {
                 MessageBox.Show(
-                    $"Impossible de charger les séries :\n{ex.Message}",
-                    "Chargement impossible",
+                    Loc.Format("LoadFailed_Text", ex.Message),
+                    Loc.Get("LoadFailed_Title"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -170,7 +242,7 @@ public partial class MainWindow : Window
 
         StatusText.Text = result.MissingFolders.Count == 0
             ? string.Empty
-            : "Dossier introuvable : " + string.Join(" ; ", result.MissingFolders);
+            : Loc.Format("Status_MissingFolders", string.Join("; ", result.MissingFolders));
 
         EmptyStateText.Visibility = configuredFolderCount == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -311,15 +383,15 @@ public partial class MainWindow : Window
         {
             case FileActionStatus.FileNotFound:
                 MessageBox.Show(
-                    $"Le fichier est introuvable :\n{entry.FullPath}",
-                    "Fichier introuvable",
+                    Loc.Format("FileNotFound_Text", entry.FullPath),
+                    Loc.Get("FileNotFound_Title"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 break;
             case FileActionStatus.ExplorerUnavailable:
                 MessageBox.Show(
-                    $"Impossible d'ouvrir l'Explorateur :\n{result.Detail}",
-                    "Explorateur",
+                    Loc.Format("Explorer_Text", result.Detail),
+                    Loc.Get("Explorer_Title"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 break;
@@ -332,8 +404,8 @@ public partial class MainWindow : Window
         if (entry.Open().Status == FileActionStatus.NoAssociatedApplication)
         {
             MessageBox.Show(
-                $"No application is associated with the file extension for '{entry.FileName}'.",
-                "Cannot Open File",
+                Loc.Format("NoApp_Text", entry.FileName),
+                Loc.Get("NoApp_Title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -387,8 +459,8 @@ public partial class MainWindow : Window
 
         _saveFailureReported = true;
         Dispatcher.Invoke(() => MessageBox.Show(
-            $"Impossible d'enregistrer le compteur de vues :\n{store.StoragePath}\n\n{ex.Message}",
-            "Compteur non enregistré",
+            Loc.Format("ViewSaveFailed_Text", store.StoragePath, ex.Message),
+            Loc.Get("ViewSaveFailed_Title"),
             MessageBoxButton.OK,
             MessageBoxImage.Warning));
     }
@@ -399,7 +471,7 @@ public partial class MainWindow : Window
         if (_metadataStores.Count == 0)
         {
             MessageBox.Show(
-                "Aucun dossier n'est configuré ou disponible.",
+                Loc.Get("NoFolder_Text"),
                 title,
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -422,7 +494,7 @@ public partial class MainWindow : Window
 
     private void MenuExport_Click(object sender, RoutedEventArgs e)
     {
-        var store = ChooseStore("Exporter les vues");
+        var store = ChooseStore(Loc.Get("Export_Title"));
         if (store is null)
         {
             return;
@@ -430,9 +502,9 @@ public partial class MainWindow : Window
 
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Exporter les vues",
-            Filter = "Fichier JSON (*.json)|*.json",
-            FileName = $"lastAdded-vues-{DateTime.Now:yyyy-MM-dd}.json",
+            Title = Loc.Get("Export_Title"),
+            Filter = Loc.Get("Export_Filter"),
+            FileName = Loc.Format("Export_FileName", DateTime.Now),
             DefaultExt = ".json"
         };
 
@@ -445,16 +517,16 @@ public partial class MainWindow : Window
         {
             store.Export(dialog.FileName);
             MessageBox.Show(
-                $"Vues exportées :\n{dialog.FileName}",
-                "Export terminé",
+                Loc.Format("Export_Done_Text", dialog.FileName),
+                Loc.Get("Export_Done_Title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"Échec de l'export :\n{ex.Message}",
-                "Export impossible",
+                Loc.Format("Export_Failed_Text", ex.Message),
+                Loc.Get("Export_Failed_Title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
@@ -462,7 +534,7 @@ public partial class MainWindow : Window
 
     private void MenuImport_Click(object sender, RoutedEventArgs e)
     {
-        var store = ChooseStore("Importer les vues");
+        var store = ChooseStore(Loc.Get("Import_Title"));
         if (store is null)
         {
             return;
@@ -470,8 +542,8 @@ public partial class MainWindow : Window
 
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Importer les vues",
-            Filter = "Fichier JSON (*.json)|*.json|Tous les fichiers (*.*)|*.*",
+            Title = Loc.Get("Import_Title"),
+            Filter = Loc.Get("Import_Filter"),
             CheckFileExists = true
         };
 
@@ -491,17 +563,17 @@ public partial class MainWindow : Window
 
             MessageBox.Show(
                 count == 0
-                    ? "Le fichier ne contient aucune vue."
-                    : $"Vues importées : {count}\n\nLes entrées existantes du même fichier ont été remplacées.",
-                "Import terminé",
+                    ? Loc.Get("Import_None")
+                    : Loc.Format("Import_Done_Text", count),
+                Loc.Get("Import_Done_Title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             MessageBox.Show(
-                $"Échec de l'import (fichier invalide ou illisible) :\n{ex.Message}",
-                "Import impossible",
+                Loc.Format("Import_Failed_Text", ex.Message),
+                Loc.Get("Import_Failed_Title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }

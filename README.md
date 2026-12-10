@@ -4,7 +4,7 @@ A Windows desktop app that shows your newest TV episodes first.
 
 ## What is it?
 
-Recent TV Series File Finder scans the storage folders you choose and lists the most recently added video files, grouped by series and season. Instead of browsing a media library folder by folder, you see what arrived lately and open it with a double-click. The interface is in French.
+Recent TV Series File Finder scans the storage folders you choose and lists the most recently added video files, grouped by series and season. Instead of browsing a media library folder by folder, you see what arrived lately and open it with a double-click. The interface is available in English (default), German and French; pick the language and a light or dark theme in **File ▸ Settings…**.
 
 ## Features
 
@@ -14,6 +14,7 @@ Recent TV Series File Finder scans the storage folders you choose and lists the 
 - Open an episode in your default player with a double-click or Enter.
 - Reveal an episode in Windows Explorer from the right-click menu.
 - Keep track of how many times you watched each episode, and mark a whole season as watched without opening it.
+- Switch the interface between English, German and French.
 - Move your watch list to another PC with export and import.
 - Keep view counters working when the library sits on read-only storage such as a network share.
 
@@ -32,7 +33,7 @@ cd recent-files-finder
 .\LastAdded\bin\Release\net10.0-windows\win-x64\publish\LastAdded.exe
 ```
 
-On the first start, the **Dossiers…** dialog opens by itself. Add the folder that holds your series (laid out as `{Series}/{Season}/file`), confirm with OK, and the episode list fills in behind a loading indicator.
+On the first start, the **Folders…** dialog opens by itself. Add the folder that holds your series (laid out as `{Series}/{Season}/file`), confirm with OK, and the episode list fills in behind a loading indicator.
 
 Prebuilt zip packages are published on the [Releases page](https://github.com/Mistralys/recent-files-finder/releases).
 

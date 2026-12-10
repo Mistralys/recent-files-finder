@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -30,7 +30,7 @@ public partial class FoldersWindow : Window
     {
         _pickMode = true;
         Title = title;
-        HintText.Text = "Choisissez le dossier concerné.";
+        HintText.Text = Loc.Get("Folders_PickHint");
         CrudButtons.Visibility = Visibility.Collapsed;
         FolderList.SelectedIndex = 0;
         UpdateButtons();
@@ -77,7 +77,7 @@ public partial class FoldersWindow : Window
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = "Choisir un dossier de séries",
+            Title = Loc.Get("Folders_Browse_Title"),
             Multiselect = false
         };
 
@@ -97,7 +97,7 @@ public partial class FoldersWindow : Window
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            MessageBox.Show(this, $"Dossier invalide :\n{ex.Message}", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, Loc.Format("Folders_Invalid", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
     }
@@ -108,7 +108,7 @@ public partial class FoldersWindow : Window
         {
             if (i != ignoreIndex && string.Equals((string)FolderList.Items[i], folder, StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show(this, "Ce dossier est déjà dans la liste.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, Loc.Get("Folders_Duplicate"), Title, MessageBoxButton.OK, MessageBoxImage.Information);
                 return true;
             }
         }

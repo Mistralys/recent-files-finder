@@ -7,7 +7,9 @@
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Arrioch-Senary-Drive-Drive-Windows.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <ImplicitUsings>enable</ImplicitUsings>
+    <NeutralLanguage>en</NeutralLanguage>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
     <ChangelogPath>$(MSBuildProjectDirectory)\..\changelog.md</ChangelogPath>

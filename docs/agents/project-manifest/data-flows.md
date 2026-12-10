@@ -34,7 +34,7 @@
    - Re-reads the metadata file (`%LOCALAPPDATA%\LastAdded\meta-{hash}.json`) from disk (multi-instance support).
    - Increments `viewCount` and sets `lastWatched` to `DateTime.Now`.
    - Writes updated JSON back to disk (with `FileShare.None` lock). On failure `SaveFailed` is raised (one warning per session).
-5. `FileEntry` raises `PropertyChanged` for `ViewCount` → DataGrid refreshes the "Vues" cell immediately.
+5. `FileEntry` raises `PropertyChanged` for `ViewCount` → DataGrid refreshes the "Views" cell immediately.
 
 ## 5. Metadata Load at Startup
 
@@ -49,39 +49,46 @@
 
 1. User selects one or more rows in `FilesList` and right-clicks.
 2. `FilesList_PreviewMouseRightButtonDown` fires → resolves the `DataGridRow` under the cursor via `ItemsControl.ContainerFromElement` and remembers its entry (used by "reveal in Explorer"). If the row is already selected, the selection is kept so the menu acts on every selected row; otherwise the selection is cleared and replaced by that row (`row.IsSelected = true`). Right-clicking outside any row changes nothing.
-3. WPF shows the `ContextMenu` attached to `FilesList`; the user clicks "Réinitialiser les vues".
+3. WPF shows the `ContextMenu` attached to `FilesList`; the user clicks "Reset views".
 4. `FilesList_ResetViews_Click` collects all selected `FileEntry` objects (no-op if none; no confirmation dialog) and calls `MetadataStore.ResetViews(relativePaths)` once per `MetadataStore` involved (selected rows are grouped by their `FileEntry.Store`): one re-read of that store's metadata file, keys removed, written back.
-5. Each selected `FileEntry.RefreshMetadata()` runs → the "Vues" cells refresh to `0`.
+5. Each selected `FileEntry.RefreshMetadata()` runs → the "Views" cells refresh to `0`.
 
 ## 6b. Increase View Count (multi-select)
 
 1. User selects one or more rows in `FilesList` (standard Ctrl/Shift multi-select, e.g. a whole season) and right-clicks inside the selection. Right-clicking outside it first replaces the selection with the clicked row.
-2. User clicks "Augmenter le compteur de vues".
+2. User clicks "Increase view counter".
 3. `FilesList_IncreaseViews_Click` collects the selected `FileEntry` objects and calls `MetadataStore.RecordViews(relativePaths)` once per `MetadataStore` involved (grouped by `FileEntry.Store`; one read-modify-write each, `lastWatched` = now).
-4. Each selected `FileEntry.RefreshMetadata()` runs so the "Vues" cells update. No file is opened.
+4. Each selected `FileEntry.RefreshMetadata()` runs so the "Views" cells update. No file is opened.
 
 ## 6c. Reveal in Explorer
 
 1. User right-clicks a row in `FilesList`; `FilesList_PreviewMouseRightButtonDown` remembers the row under the cursor.
-2. User clicks "Afficher dans l'Explorateur" → `FileEntry.RevealInExplorer()` launches `explorer.exe /select,"{path}"` and returns a `FileActionResult`. A missing file (`FileNotFound`) or a failed launch (`ExplorerUnavailable`) is reported by `FilesList_RevealInExplorer_Click` as a warning. No view is recorded.
+2. User clicks "Show in Explorer" → `FileEntry.RevealInExplorer()` launches `explorer.exe /select,"{path}"` and returns a `FileActionResult`. A missing file (`FileNotFound`) or a failed launch (`ExplorerUnavailable`) is reported by `FilesList_RevealInExplorer_Click` as a warning. No view is recorded.
 
 ## 7. Export Views
 
-1. User chooses Fichier ▸ "Exporter les vues…".
-2. `MenuExport_Click` first resolves the store via `ChooseStore` (flow 9, step 4), then shows a `SaveFileDialog` (default name `lastAdded-vues-{date}.json`); cancel → no-op.
+1. User chooses File ▸ "Export views…".
+2. `MenuExport_Click` first resolves the store via `ChooseStore` (flow 9, step 4), then shows a `SaveFileDialog` (default name `lastAdded-views-{date}.json` (localized)); cancel → no-op.
 3. `MetadataStore.Export(path)` re-reads the local metadata and writes it as JSON to the chosen path.
 4. Success or failure is reported in a message box.
 
 ## 8. Import Views
 
-1. User chooses Fichier ▸ "Importer les vues…"; `ChooseStore` resolves the target store (flow 9, step 4); the user picks a JSON file (typically exported on another PC).
+1. User chooses File ▸ "Import views…"; `ChooseStore` resolves the target store (flow 9, step 4); the user picks a JSON file (typically exported on another PC).
 2. `MetadataStore.Import(path)` parses the file; invalid JSON or a missing `files` object throws and leaves the store untouched.
 3. Valid entries are merged into the freshly re-read local metadata (file wins per key, other entries kept) and saved.
-4. `MenuImport_Click` calls `FileEntry.RefreshMetadata()` on every entry so the "Vues" column updates, then reports the imported count.
+4. `MenuImport_Click` calls `FileEntry.RefreshMetadata()` on every entry so the "Views" column updates, then reports the imported count.
 
 ## 9. Manage Storage Folders
 
-1. User chooses Fichier ▸ "Dossiers…" (or the dialog opens automatically on first start).
-2. `FoldersWindow` lists the folders. **Ajouter…** / **Modifier…** use `OpenFolderDialog`; **Supprimer** removes the entry from the list only. Double-click edits. Duplicates are rejected.
+1. User chooses File ▸ "Folders…" (or the dialog opens automatically on first start).
+2. `FoldersWindow` lists the folders. **Add…** / **Edit…** use `OpenFolderDialog`; **Remove** removes the entry from the list only. Double-click edits. Duplicates are rejected.
 3. OK → `SettingsStore.Save` writes `settings.json` (a failure is reported, the in-memory choice is not applied), then `LoadAsync()` rescans with the loader. Cancel → rescan of the saved list only.
 4. Export/Import (flows 7/8) act on one folder's store: with several folders `ChooseStore` shows `FoldersWindow` in pick mode.
+
+## 10. Change Language and Theme
+
+1. At startup `App.OnStartup` reads `SettingsStore.Load().Language` and calls `Loc.SetLanguage` before the StartupUri window is created; a missing or unknown code means English.
+2. User chooses File ▸ "Settings…"; `SettingsWindow` offers the languages in `Loc.Languages`, each in its own name.
+3. OK with a different language → the setting is saved (a failure is reported, the language still applies to the session), then `MainWindow.ApplyLanguage` sets the language, opens a new `MainWindow` at the same position and size, and closes the old one. The new window rescans through the normal startup flow (flow 1). Cancel or an unchanged choice does nothing.
+4. The same dialog offers the theme (Follow Windows, Light, Dark). At startup `App.OnStartup` calls `Theme.Apply` with the saved theme before the first window exists. A changed theme is saved together with the language and applied live through `Theme.Apply` (no window replacement); only a changed language replaces the window.
