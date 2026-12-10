@@ -141,4 +141,13 @@ Existing entries for the same file were replaced.</value></data>
 
 {1}</value></data>
   <data name="SettingsSaveFailed_Title" xml:space="preserve"><value>Settings not saved</value></data>
+  <data name="Menu_Help" xml:space="preserve"><value>_Help</value></data>
+  <data name="Menu_About_Tip" xml:space="preserve"><value>Show information about this application</value></data>
+  <data name="Menu_About" xml:space="preserve"><value>_About LastAdded…</value></data>
+  <data name="About_Title" xml:space="preserve"><value>About LastAdded</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Lists the most recently added episodes of your TV series, and keeps track of what you have watched.</value></data>
+  <data name="About_License" xml:space="preserve"><value>Released under the MIT License.</value></data>
+  <data name="About_Website" xml:space="preserve"><value>Project page on GitHub</value></data>
+  <data name="About_Close" xml:space="preserve"><value>Close</value></data>
 </root>

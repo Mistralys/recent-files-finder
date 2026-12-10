@@ -141,4 +141,13 @@ Vorhandene Einträge derselben Datei wurden ersetzt.</value></data>
 
 {1}</value></data>
   <data name="SettingsSaveFailed_Title" xml:space="preserve"><value>Einstellungen nicht gespeichert</value></data>
+  <data name="Menu_Help" xml:space="preserve"><value>_Hilfe</value></data>
+  <data name="Menu_About_Tip" xml:space="preserve"><value>Informationen über diese Anwendung anzeigen</value></data>
+  <data name="Menu_About" xml:space="preserve"><value>_Über LastAdded…</value></data>
+  <data name="About_Title" xml:space="preserve"><value>Über LastAdded</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Listet die zuletzt hinzugefügten Episoden Ihrer Serien auf und merkt sich, was Sie bereits gesehen haben.</value></data>
+  <data name="About_License" xml:space="preserve"><value>Veröffentlicht unter der MIT-Lizenz.</value></data>
+  <data name="About_Website" xml:space="preserve"><value>Projektseite auf GitHub</value></data>
+  <data name="About_Close" xml:space="preserve"><value>Schließen</value></data>
 </root>

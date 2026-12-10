@@ -24,7 +24,9 @@ recent-files-finder/
 │   ├── FoldersWindow.xaml.cs        # FoldersWindow code-behind (add / edit / remove / pick)
 │   ├── SettingsWindow.xaml          # Settings dialog (UI language, color theme)
 │   ├── SettingsWindow.xaml.cs       # SettingsWindow code-behind
-│   ├── MainWindow.xaml              # Main window UI: menu bar (File), file and series DataGrids, filter button, loading overlay
+│   ├── AboutWindow.xaml             # About dialog (name, version, description, license, project link)
+│   ├── AboutWindow.xaml.cs          # AboutWindow code-behind
+│   ├── MainWindow.xaml              # Main window UI: menu bar (File, Help), file and series DataGrids, filter button, loading overlay
 │   ├── MainWindow.xaml.cs           # MainWindow code-behind only
 │   ├── FileEntry.cs                 # One listed file: parsed series/episode, view count, open / reveal
 │   ├── FileActionResult.cs          # Outcome of opening / revealing a file; MainWindow shows the dialogs

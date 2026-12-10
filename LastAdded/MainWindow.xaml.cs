@@ -70,6 +70,11 @@ public partial class MainWindow : Window
         await ShowFoldersDialogAsync();
     }
 
+    private void MenuAbout_Click(object sender, RoutedEventArgs e)
+    {
+        new AboutWindow { Owner = this }.ShowDialog();
+    }
+
     private void MenuSettings_Click(object sender, RoutedEventArgs e)
     {
         var settings = _settingsStore.Load();

@@ -18,6 +18,9 @@
             <Separator/>
             <MenuItem Header="{local:Loc Menu_Exit}" Click="MenuExit_Click"/>
         </MenuItem>
+        <MenuItem Header="{local:Loc Menu_Help}">
+            <MenuItem Header="{local:Loc Menu_About}" Click="MenuAbout_Click" ToolTip="{local:Loc Menu_About_Tip}"/>
+        </MenuItem>
     </Menu>
     <Grid RenderTransformOrigin="0.502,0.221" Margin="0">
         <Grid.ColumnDefinitions>

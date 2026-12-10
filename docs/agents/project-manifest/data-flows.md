@@ -92,3 +92,9 @@
 2. User chooses File ▸ "Settings…"; `SettingsWindow` offers the languages in `Loc.Languages`, each in its own name.
 3. OK with a different language → the setting is saved (a failure is reported, the language still applies to the session), then `MainWindow.ApplyLanguage` sets the language, opens a new `MainWindow` at the same position and size, and closes the old one. The new window rescans through the normal startup flow (flow 1). Cancel or an unchanged choice does nothing.
 4. The same dialog offers the theme (Follow Windows, Light, Dark). At startup `App.OnStartup` calls `Theme.Apply` with the saved theme before the first window exists. A changed theme is saved together with the language and applied live through `Theme.Apply` (no window replacement); only a changed language replaces the window.
+
+## 11. Show the About Window
+
+1. User chooses Help ▸ "About…"; `MainWindow.MenuAbout_Click` opens `AboutWindow` modally with the main window as owner.
+2. The dialog shows the product name, the assembly version (read from the assembly, which the project file takes from the newest `changelog.md` heading), a description, the license and a project-page link.
+3. The link opens in the default browser through `Process.Start` with `UseShellExecute = true`; a failure to launch is ignored. The dialog has no settings and nothing is persisted.

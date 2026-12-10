@@ -141,4 +141,13 @@ Les entrées existantes du même fichier ont été remplacées.</value></data>
 
 {1}</value></data>
   <data name="SettingsSaveFailed_Title" xml:space="preserve"><value>Paramètres non enregistrés</value></data>
+  <data name="Menu_Help" xml:space="preserve"><value>_Aide</value></data>
+  <data name="Menu_About_Tip" xml:space="preserve"><value>Afficher des informations sur cette application</value></data>
+  <data name="Menu_About" xml:space="preserve"><value>À _propos de LastAdded…</value></data>
+  <data name="About_Title" xml:space="preserve"><value>À propos de LastAdded</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Liste les épisodes de vos séries ajoutés le plus récemment et garde la trace de ce que vous avez vu.</value></data>
+  <data name="About_License" xml:space="preserve"><value>Publié sous licence MIT.</value></data>
+  <data name="About_Website" xml:space="preserve"><value>Page du projet sur GitHub</value></data>
+  <data name="About_Close" xml:space="preserve"><value>Fermer</value></data>
 </root>
