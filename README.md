@@ -1,19 +1,45 @@
 # Recent TV Series File Finder
 
-Windows application that lists most recently added files from a `Series` subfolder, organized by Series name and season with filtering capabilities.
+A Windows desktop app that shows your newest TV episodes first.
 
-## Quick Start
+## What is it?
 
-- Place the executable in a folder, it will load episodes from the `Series` subfolder.
-- It will display the most recently added video files (mkv, mp4, avi, mov, webm, wmv, flv, mpg/mpeg, m4v, ts/m2ts/mts, ogv, 3gp, divx, vob), grouped by series and season. Other file types are ignored.
+Recent TV Series File Finder scans the storage folders you choose and lists the most recently added video files, grouped by series and season. Instead of browsing a media library folder by folder, you see what arrived lately and open it with a double-click. The interface is in French.
 
-## View counters
+## Features
 
-- Views are stored per user in `%LOCALAPPDATA%\LastAdded\`, so they work even when the tool runs from read-only storage such as a network share. Each library folder gets its own file.
-- A `.lastAdded.meta.json` file from an earlier version (next to the media) is used as the starting point.
-- To mark episodes as watched without opening them, select them (Ctrl/Shift for several, e.g. a whole season), right-click and choose **Augmenter le compteur de vues**.
-- To move your watch list to another PC, use **Exporter les vues…** on the old PC and **Importer les vues…** on the new one. Importing merges: entries in the file replace existing ones for the same episode, all others are kept. Keys are paths relative to the `Series` folder, so the library may live at a different location on the new PC.
+- Browse the newest episodes first, sorted by the date they were added.
+- Combine several storage folders in one list.
+- Narrow the list to a single series, then clear the filter to see everything again.
+- Open an episode in your default player with a double-click or Enter.
+- Reveal an episode in Windows Explorer from the right-click menu.
+- Keep track of how many times you watched each episode, and mark a whole season as watched without opening it.
+- Move your watch list to another PC with export and import.
+- Keep view counters working when the library sits on read-only storage such as a network share.
 
 ## Requirements
 
-- [.NET 10 runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+- Windows
+- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) to run the app
+- PowerShell 5.1+ and the .NET 10 SDK to build it yourself (`build.ps1` tries to install the SDK through `winget` when it is missing)
+
+## Quick Start
+
+```powershell
+git clone https://github.com/Mistralys/recent-files-finder.git
+cd recent-files-finder
+.\build.ps1
+.\LastAdded\bin\Release\net10.0-windows\win-x64\publish\LastAdded.exe
+```
+
+On the first start, the **Dossiers…** dialog opens by itself. Add the folder that holds your series (laid out as `{Series}/{Season}/file`), confirm with OK, and the episode list fills in behind a loading indicator.
+
+Prebuilt zip packages are published on the [Releases page](https://github.com/Mistralys/recent-files-finder/releases).
+
+## Learn More
+
+| Resource | Description |
+|----------|-------------|
+| [User Guide](docs/user-guide.md) | Storage folders, supported file types, view counters, and moving your watch list to another PC. |
+| [Changelog](changelog.md) | What changed in each version. |
+| [License](LICENSE) | Terms of use. |

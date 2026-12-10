@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.3.0 - Configurable Storage Folders (Breaking-XS)
+
+**Storage folders are now set up in the app instead of being read from the Series folder.**
+Several folders can be combined in one list, and the window now opens immediately with a
+loading indicator. A new menu bar replaces the toolbar buttons.
+
+- Folders: Replaced the automatic Series folder with folders configured via "Fichier ▸ Dossiers…".
+- Folders: Several storage folders can be combined in one list.
+- Folders: Export/import asks which folder to use when more than one is configured.
+- Folders: Folder settings are saved per user.
+- Startup: The window appears immediately, with a loading indicator counting episodes found.
+- Listing: An unreadable subfolder no longer aborts the scan; a missing folder is reported.
+- UI: Added a menu bar (Fichier) that replaces the toolbar buttons.
+- UI: Added "Afficher dans l'Explorateur" to the file context menu.
+- UI: Pressing Enter in the file list opens the focused episode.
+
+### Breaking Changes
+
+The `Series` folder is no longer loaded automatically, so the list starts empty after updating.
+Open "Fichier ▸ Dossiers…" and add your storage folder(s) once.
+
 ## v1.2.0 - Portable Metadata and Bulk View Counters
 
 **View counters now work when the tool runs from read-only storage, such as a network share.**

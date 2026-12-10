@@ -1,17 +1,17 @@
 # Key Data Flows
 
-## 1. Application Startup → File Discovery → Display
+## 1. Application Startup → Folder Scan → Display
 
-1. `App.xaml` sets `StartupUri="MainWindow.xaml"`, launching `MainWindow`.
-2. `MainWindow()` constructor resolves the `Series/` subfolder relative to the executable directory.
-   - If `Series/` does not exist, silently falls back to the base directory (no dialog).
-3. `MainWindow.GetAllFiles(path)` recursively enumerates the video files (extension in `VideoExtensions`) under the target directory, sorted by **creation time descending** (newest first).
-4. The first **1000 files** are parsed into `FileEntry` objects. Each `FileEntry`:
-   - Extracts the **series name** from the grandparent directory name.
-   - Parses the **season and episode** numbers from the filename using two regex patterns (`S01E02` standard format, then `.102.` short format as fallback).
-5. Unique series names are collected into a `SortedDictionary<string, SeriesEntry>`.
-6. `FilesList` DataGrid is bound to a `CollectionViewSource` wrapping the `ObservableCollection<FileEntry>`.
-7. `SeriesList` DataGrid is bound to the sorted list of `SeriesEntry` objects.
+1. `App.xaml` sets `StartupUri="MainWindow.xaml"`, launching `MainWindow`. The constructor does no scanning; the window appears at once with `LoadingOverlay` (indeterminate progress bar) visible.
+2. `Window_Loaded` reads the configured folders from `SettingsStore` (`%LOCALAPPDATA%\LastAdded\settings.json`). There is **no automatic `Series/` discovery**.
+   - No folders configured → `FoldersWindow` opens (flow 9); afterwards loading continues with whatever was saved. If still empty, `EmptyStateText` is shown.
+3. `LoadAsync()` runs `ScanFolders` on a background thread:
+   - Each existing folder gets its own `MetadataStore`; missing folders are collected (shown in `StatusText`).
+   - The running number of video files found is reported to the loader (`LoadingCountText`) every 20 files via `IProgress<int>`.
+   - Video files (extension in `VideoExtensions`) are enumerated recursively (`IgnoreInaccessible`), de-duplicated by path across folders, sorted by **creation time descending** (read once per file), and capped at **1000 files** in total.
+   - Each `FileEntry` extracts the **series name** (grandparent directory name) and parses season/episode (`S01E02`, then `.102.`).
+   - Unique series names are collected into a sorted list of `SeriesEntry`.
+4. Back on the UI thread, `ApplyResult` binds `FilesList` (via `CollectionViewSource` over an `ObservableCollection<FileEntry>`) and `SeriesList`, then `LoadingOverlay` is hidden. A newer load supersedes an older one (`_loadVersion`).
 
 ## 2. Series Filtering
 
@@ -27,10 +27,10 @@
 
 ## 4. Open File
 
-1. User double-clicks a row in `FilesList`.
+1. User double-clicks a row in `FilesList`, or presses Enter on the focused row (`FilesList_PreviewKeyDown`, which opens `CurrentItem`).
 2. `FilesList_MouseDoubleClick` reads the selected `FileEntry`.
-3. `FileEntry.Open()` calls `Process.Start` with `UseShellExecute = true`, opening the file in the OS-default application.
-4. `FileEntry.Open()` calls `MetadataStore.RecordView(relativePath)`:
+3. `OpenEntry` calls `FileEntry.Open()`, which calls `Process.Start` with `UseShellExecute = true`, opening the file in the OS-default application. If no application is associated, `Open()` returns a `FileActionResult` with status `NoAssociatedApplication`, nothing is recorded, and `OpenEntry` shows a warning.
+4. On success `FileEntry.Open()` calls `MetadataStore.RecordView(relativePath)`:
    - Re-reads the metadata file (`%LOCALAPPDATA%\LastAdded\meta-{hash}.json`) from disk (multi-instance support).
    - Increments `viewCount` and sets `lastWatched` to `DateTime.Now`.
    - Writes updated JSON back to disk (with `FileShare.None` lock). On failure `SaveFailed` is raised (one warning per session).
@@ -38,38 +38,50 @@
 
 ## 5. Metadata Load at Startup
 
-1. After the `Series/` path is resolved, `MainWindow()` instantiates `MetadataStore(path)`.
+1. For each existing configured folder, `ScanFolders` instantiates one `MetadataStore(folder)`.
 2. `MetadataStore` constructor reads the local metadata file `%LOCALAPPDATA%\LastAdded\meta-{hash}.json` (if it exists); otherwise it falls back to a legacy `.lastAdded.meta.json` in the target directory (migration, read-only).
 3. If neither file exists, `MetadataStore` initializes to empty metadata (no crash).
 4. If the file is corrupt or unreadable, the exception is caught and metadata resets to empty.
-5. Each `FileEntry` constructed during the scan receives the shared `MetadataStore` reference.
+5. Each `FileEntry` constructed during the scan receives the `MetadataStore` of its folder (`FileEntry.Store`).
 6. `FileEntry.ViewCount` reads `MetadataStore.GetViewCount(relativePath)` on demand.
 
 ## 6. Reset View Counts (selection)
 
-1. User right-clicks a row in `FilesList`.
-2. `FilesList_PreviewMouseRightButtonDown` fires → resolves the `DataGridRow` under the cursor via `ItemsControl.ContainerFromElement` and sets `row.IsSelected = true`.
+1. User selects one or more rows in `FilesList` and right-clicks.
+2. `FilesList_PreviewMouseRightButtonDown` fires → resolves the `DataGridRow` under the cursor via `ItemsControl.ContainerFromElement` and remembers its entry (used by "reveal in Explorer"). If the row is already selected, the selection is kept so the menu acts on every selected row; otherwise the selection is cleared and replaced by that row (`row.IsSelected = true`). Right-clicking outside any row changes nothing.
 3. WPF shows the `ContextMenu` attached to `FilesList`; the user clicks "Réinitialiser les vues".
-4. `FilesList_ResetViews_Click` collects all selected `FileEntry` objects (no-op if none; no confirmation dialog) and calls `MetadataStore.ResetViews(relativePaths)` once: one re-read of the metadata file, keys removed, written back.
+4. `FilesList_ResetViews_Click` collects all selected `FileEntry` objects (no-op if none; no confirmation dialog) and calls `MetadataStore.ResetViews(relativePaths)` once per `MetadataStore` involved (selected rows are grouped by their `FileEntry.Store`): one re-read of that store's metadata file, keys removed, written back.
 5. Each selected `FileEntry.RefreshMetadata()` runs → the "Vues" cells refresh to `0`.
 
 ## 6b. Increase View Count (multi-select)
 
 1. User selects one or more rows in `FilesList` (standard Ctrl/Shift multi-select, e.g. a whole season) and right-clicks inside the selection. Right-clicking outside it first replaces the selection with the clicked row.
 2. User clicks "Augmenter le compteur de vues".
-3. `FilesList_IncreaseViews_Click` collects the selected `FileEntry` objects and calls `MetadataStore.RecordViews(relativePaths)` once (one read-modify-write, `lastWatched` = now).
+3. `FilesList_IncreaseViews_Click` collects the selected `FileEntry` objects and calls `MetadataStore.RecordViews(relativePaths)` once per `MetadataStore` involved (grouped by `FileEntry.Store`; one read-modify-write each, `lastWatched` = now).
 4. Each selected `FileEntry.RefreshMetadata()` runs so the "Vues" cells update. No file is opened.
+
+## 6c. Reveal in Explorer
+
+1. User right-clicks a row in `FilesList`; `FilesList_PreviewMouseRightButtonDown` remembers the row under the cursor.
+2. User clicks "Afficher dans l'Explorateur" → `FileEntry.RevealInExplorer()` launches `explorer.exe /select,"{path}"` and returns a `FileActionResult`. A missing file (`FileNotFound`) or a failed launch (`ExplorerUnavailable`) is reported by `FilesList_RevealInExplorer_Click` as a warning. No view is recorded.
 
 ## 7. Export Views
 
-1. User clicks `BtnExport` ("Exporter les vues…").
-2. `BtnExport_Click` shows a `SaveFileDialog` (default name `lastAdded-vues-{date}.json`); cancel → no-op.
+1. User chooses Fichier ▸ "Exporter les vues…".
+2. `MenuExport_Click` first resolves the store via `ChooseStore` (flow 9, step 4), then shows a `SaveFileDialog` (default name `lastAdded-vues-{date}.json`); cancel → no-op.
 3. `MetadataStore.Export(path)` re-reads the local metadata and writes it as JSON to the chosen path.
 4. Success or failure is reported in a message box.
 
 ## 8. Import Views
 
-1. User clicks `BtnImport` ("Importer les vues…") and picks a JSON file (typically exported on another PC).
+1. User chooses Fichier ▸ "Importer les vues…"; `ChooseStore` resolves the target store (flow 9, step 4); the user picks a JSON file (typically exported on another PC).
 2. `MetadataStore.Import(path)` parses the file; invalid JSON or a missing `files` object throws and leaves the store untouched.
 3. Valid entries are merged into the freshly re-read local metadata (file wins per key, other entries kept) and saved.
-4. `BtnImport_Click` calls `FileEntry.RefreshMetadata()` on every entry so the "Vues" column updates, then reports the imported count.
+4. `MenuImport_Click` calls `FileEntry.RefreshMetadata()` on every entry so the "Vues" column updates, then reports the imported count.
+
+## 9. Manage Storage Folders
+
+1. User chooses Fichier ▸ "Dossiers…" (or the dialog opens automatically on first start).
+2. `FoldersWindow` lists the folders. **Ajouter…** / **Modifier…** use `OpenFolderDialog`; **Supprimer** removes the entry from the list only. Double-click edits. Duplicates are rejected.
+3. OK → `SettingsStore.Save` writes `settings.json` (a failure is reported, the in-memory choice is not applied), then `LoadAsync()` rescans with the loader. Cancel → rescan of the saved list only.
+4. Export/Import (flows 7/8) act on one folder's store: with several folders `ChooseStore` shows `FoldersWindow` in pick mode.
