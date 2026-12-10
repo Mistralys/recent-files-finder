@@ -1,9 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -23,10 +21,17 @@ public partial class MainWindow : Window
         ".ts", ".m2ts", ".mts", ".ogv", ".3gp", ".divx", ".vob"
     };
 
-    private ICollectionView ItemList = null!;
-    private readonly MetadataStore _metadataStore;
-    private readonly ObservableCollection<FileEntry> _fileEntries;
+    private const int FileLimit = 1000;
+    private const int ProgressInterval = 20;
+
+    private ICollectionView? ItemList;
+    private readonly SettingsStore _settingsStore = new();
+    private List<MetadataStore> _metadataStores = [];
+    private ObservableCollection<FileEntry> _fileEntries = [];
     private bool _saveFailureReported;
+    private int _loadVersion;
+    private bool _startupHandled;
+    private FileEntry? _contextMenuEntry;
 
     public MainWindow()
     {
@@ -37,72 +42,208 @@ public partial class MainWindow : Window
         {
             Title += $" v{version.ToString(3)}";
         }
+    }
 
-        var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Series");
+    public bool HasFilter => SeriesList.SelectedItem != null;
 
-        if (!Directory.Exists(path))
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_startupHandled)
         {
-            // Silent fallback: the binary is typically placed above the Series folder, or inside it.
-            path = AppDomain.CurrentDomain.BaseDirectory;
+            return;
         }
 
-        var files = GetAllFiles(path);
-        Debug.Print("Path: {0}", path);
+        _startupHandled = true;
 
-        _metadataStore = new MetadataStore(path);
-        _metadataStore.SaveFailed += OnMetadataSaveFailed;
-        var metadataStore = _metadataStore;
-        var fileEntries = new ObservableCollection<FileEntry>();
-        _fileEntries = fileEntries;
-
-        var limit = 1000;
-        var count = 0;
-        var series = new SortedDictionary<string, SeriesEntry>();
-
-        foreach (var file in files)
+        // Nothing to scan yet: invite the user to configure a folder right away.
+        if (_settingsStore.Load().Folders.Count == 0)
         {
-            if (count >= limit)
-            {
-                break;
-            }
-
-            var entry = new FileEntry(file, metadataStore);
-            fileEntries.Add(entry);
-
-            if (!series.ContainsKey(entry.SeriesName))
-            {
-                series.Add(entry.SeriesName, new SeriesEntry(entry.SeriesName));
-            }
-
-            series[entry.SeriesName].RegisterEntry(entry);
-            count++;
+            await ShowFoldersDialogAsync();
+            return;
         }
 
-        var filterableCollection = new CollectionViewSource { Source = fileEntries };
+        await LoadAsync();
+    }
+
+    private async void MenuFolders_Click(object sender, RoutedEventArgs e)
+    {
+        await ShowFoldersDialogAsync();
+    }
+
+    private void MenuExit_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private async Task ShowFoldersDialogAsync()
+    {
+        var dialog = new FoldersWindow(_settingsStore.Load().Folders) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            try
+            {
+                _settingsStore.Save(new AppSettings { Folders = dialog.Folders.ToList() });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(
+                    $"Impossible d'enregistrer la liste des dossiers :\n{_settingsStore.StoragePath}\n\n{ex.Message}",
+                    "Dossiers non enregistrés",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>Scans the configured folders off the UI thread, showing the loader meanwhile.</summary>
+    private async Task LoadAsync()
+    {
+        var version = ++_loadVersion;
+        LoadingOverlay.Visibility = Visibility.Visible;
+        MainMenu.IsEnabled = false;
+        LoadingCountText.Text = string.Empty;
+        EmptyStateText.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            var folders = _settingsStore.Load().Folders;
+
+            // Progress<T> is created on the UI thread, so reports are marshalled back to it.
+            var progress = new Progress<int>(found =>
+            {
+                if (version == _loadVersion)
+                {
+                    LoadingCountText.Text = found == 1 ? "1 fichier trouvé" : $"{found} fichiers trouvés";
+                }
+            });
+            var result = await Task.Run(() => ScanFolders(folders, progress));
+
+            if (version != _loadVersion)
+            {
+                // A newer load superseded this one.
+                return;
+            }
+
+            ApplyResult(result, folders.Count);
+        }
+        catch (Exception ex)
+        {
+            if (version == _loadVersion)
+            {
+                MessageBox.Show(
+                    $"Impossible de charger les séries :\n{ex.Message}",
+                    "Chargement impossible",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+        finally
+        {
+            if (version == _loadVersion)
+            {
+                LoadingOverlay.Visibility = Visibility.Collapsed;
+                MainMenu.IsEnabled = true;
+            }
+        }
+    }
+
+    private void ApplyResult(ScanResult result, int configuredFolderCount)
+    {
+        _metadataStores = result.Stores;
+        foreach (var store in _metadataStores)
+        {
+            store.SaveFailed += ex => OnMetadataSaveFailed(store, ex);
+        }
+
+        _fileEntries = new ObservableCollection<FileEntry>(result.Entries);
+
+        var filterableCollection = new CollectionViewSource { Source = _fileEntries };
         ItemList = filterableCollection.View;
-
         ItemList.Filter = item => !HasFilter ||
             (SeriesList.SelectedItem is SeriesEntry selectedSeries &&
              ((FileEntry)item).SeriesName == selectedSeries.Name);
 
         FilesList.ItemsSource = ItemList;
-        SeriesList.ItemsSource = series.Values.ToList();
+        SeriesList.ItemsSource = result.Series;
+
+        StatusText.Text = result.MissingFolders.Count == 0
+            ? string.Empty
+            : "Dossier introuvable : " + string.Join(" ; ", result.MissingFolders);
+
+        EmptyStateText.Visibility = configuredFolderCount == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    public bool HasFilter => SeriesList.SelectedItem != null;
-
-    private List<string> GetAllFiles(string directory)
+    /// <param name="progress">Receives the running number of video files found (throttled).</param>
+    private static ScanResult ScanFolders(IReadOnlyList<string> folders, IProgress<int>? progress = null)
     {
-        if (!Directory.Exists(directory))
+        var stores = new List<MetadataStore>();
+        var missing = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var candidates = new List<(string File, MetadataStore Store, DateTime Created)>();
+
+        foreach (var folder in folders)
         {
-            return [];
+            if (!Directory.Exists(folder))
+            {
+                missing.Add(folder);
+                continue;
+            }
+
+            var store = new MetadataStore(folder);
+            stores.Add(store);
+
+            foreach (var file in GetAllFiles(folder))
+            {
+                // Nested configured folders would otherwise list the same file twice.
+                if (seen.Add(file))
+                {
+                    candidates.Add((file, store, File.GetCreationTime(file)));
+
+                    if (candidates.Count % ProgressInterval == 0)
+                    {
+                        progress?.Report(candidates.Count);
+                    }
+                }
+            }
         }
 
-        var files = Directory.GetFiles(directory, "*.*", SearchOption.AllDirectories)
-            .Where(file => VideoExtensions.Contains(Path.GetExtension(file)))
+        progress?.Report(candidates.Count);
+
+        // Creation times are read once per file, not once per sort comparison.
+        var entries = candidates
+            .OrderByDescending(candidate => candidate.Created)
+            .Take(FileLimit)
+            .Select(candidate => new FileEntry(candidate.File, candidate.Store))
             .ToList();
-        files.Sort((a, b) => File.GetCreationTime(a).CompareTo(File.GetCreationTime(b)) * -1);
-        return files;
+
+        var series = new SortedDictionary<string, SeriesEntry>();
+        foreach (var entry in entries)
+        {
+            if (!series.TryGetValue(entry.SeriesName, out var seriesEntry))
+            {
+                seriesEntry = new SeriesEntry(entry.SeriesName);
+                series.Add(entry.SeriesName, seriesEntry);
+            }
+
+            seriesEntry.RegisterEntry(entry);
+        }
+
+        return new ScanResult(stores, entries, series.Values.ToList(), missing);
+    }
+
+    private static IEnumerable<string> GetAllFiles(string directory)
+    {
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            // One unreadable subfolder must not abort the whole scan.
+            IgnoreInaccessible = true
+        };
+
+        return Directory.EnumerateFiles(directory, "*.*", options)
+            .Where(file => VideoExtensions.Contains(Path.GetExtension(file)));
     }
 
     private void FilesList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -112,12 +253,29 @@ public partial class MainWindow : Window
             return;
         }
 
-        entry.Open();
+        OpenEntry(entry);
+    }
+
+    private void FilesList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        // The focused row is "the episode it's on"; with a multi-selection SelectedItem would be the first one.
+        if ((FilesList.CurrentItem ?? FilesList.SelectedItem) is FileEntry entry)
+        {
+            OpenEntry(entry);
+        }
+
+        // Always swallow Enter: the DataGrid default would move the selection to the next row.
+        e.Handled = true;
     }
 
     private void SeriesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        ItemList.Refresh();
+        ItemList?.Refresh();
     }
 
     private void BtnRemoveFilter_Click(object sender, RoutedEventArgs e)
@@ -128,6 +286,8 @@ public partial class MainWindow : Window
     private void FilesList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         var row = ItemsControl.ContainerFromElement(FilesList, e.OriginalSource as DependencyObject) as DataGridRow;
+        // Remember the row under the cursor: with a multi-selection it is the one the menu was opened on.
+        _contextMenuEntry = row?.Item as FileEntry;
         if (row == null || row.IsSelected)
         {
             // Right-clicking inside an existing selection keeps it, so the menu acts on all selected rows.
@@ -138,6 +298,47 @@ public partial class MainWindow : Window
         row.IsSelected = true;
     }
 
+    private void FilesList_RevealInExplorer_Click(object sender, RoutedEventArgs e)
+    {
+        var entry = _contextMenuEntry ?? FilesList.SelectedItem as FileEntry;
+        if (entry is null)
+        {
+            return;
+        }
+
+        var result = entry.RevealInExplorer();
+        switch (result.Status)
+        {
+            case FileActionStatus.FileNotFound:
+                MessageBox.Show(
+                    $"Le fichier est introuvable :\n{entry.FullPath}",
+                    "Fichier introuvable",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                break;
+            case FileActionStatus.ExplorerUnavailable:
+                MessageBox.Show(
+                    $"Impossible d'ouvrir l'Explorateur :\n{result.Detail}",
+                    "Explorateur",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                break;
+        }
+    }
+
+    /// <summary>Opens the entry's file and tells the user when it cannot be opened.</summary>
+    private static void OpenEntry(FileEntry entry)
+    {
+        if (entry.Open().Status == FileActionStatus.NoAssociatedApplication)
+        {
+            MessageBox.Show(
+                $"No application is associated with the file extension for '{entry.FileName}'.",
+                "Cannot Open File",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
     private void FilesList_IncreaseViews_Click(object sender, RoutedEventArgs e)
     {
         var selected = FilesList.SelectedItems.OfType<FileEntry>().ToList();
@@ -146,7 +347,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        _metadataStore.RecordViews(selected.Select(entry => entry.RelativePath));
+        foreach (var group in selected.GroupBy(entry => entry.Store))
+        {
+            group.Key.RecordViews(group.Select(entry => entry.RelativePath));
+        }
 
         foreach (var entry in selected)
         {
@@ -162,7 +366,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        _metadataStore.ResetViews(selected.Select(entry => entry.RelativePath));
+        foreach (var group in selected.GroupBy(entry => entry.Store))
+        {
+            group.Key.ResetViews(group.Select(entry => entry.RelativePath));
+        }
 
         foreach (var entry in selected)
         {
@@ -170,7 +377,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnMetadataSaveFailed(Exception ex)
+    private void OnMetadataSaveFailed(MetadataStore store, Exception ex)
     {
         // Report once per session; repeating the dialog on every view would be noise.
         if (_saveFailureReported)
@@ -180,14 +387,47 @@ public partial class MainWindow : Window
 
         _saveFailureReported = true;
         Dispatcher.Invoke(() => MessageBox.Show(
-            $"Impossible d'enregistrer le compteur de vues :\n{_metadataStore.StoragePath}\n\n{ex.Message}",
+            $"Impossible d'enregistrer le compteur de vues :\n{store.StoragePath}\n\n{ex.Message}",
             "Compteur non enregistré",
             MessageBoxButton.OK,
             MessageBoxImage.Warning));
     }
 
-    private void BtnExport_Click(object sender, RoutedEventArgs e)
+    /// <summary>Returns the store to export to / import into; asks the user when several folders are configured.</summary>
+    private MetadataStore? ChooseStore(string title)
     {
+        if (_metadataStores.Count == 0)
+        {
+            MessageBox.Show(
+                "Aucun dossier n'est configuré ou disponible.",
+                title,
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return null;
+        }
+
+        if (_metadataStores.Count == 1)
+        {
+            return _metadataStores[0];
+        }
+
+        var picker = new FoldersWindow(_metadataStores.Select(store => store.BasePath), title) { Owner = this };
+        if (picker.ShowDialog() != true || picker.SelectedFolder is null)
+        {
+            return null;
+        }
+
+        return _metadataStores.FirstOrDefault(store => store.BasePath == picker.SelectedFolder);
+    }
+
+    private void MenuExport_Click(object sender, RoutedEventArgs e)
+    {
+        var store = ChooseStore("Exporter les vues");
+        if (store is null)
+        {
+            return;
+        }
+
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Exporter les vues",
@@ -203,7 +443,7 @@ public partial class MainWindow : Window
 
         try
         {
-            _metadataStore.Export(dialog.FileName);
+            store.Export(dialog.FileName);
             MessageBox.Show(
                 $"Vues exportées :\n{dialog.FileName}",
                 "Export terminé",
@@ -220,8 +460,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BtnImport_Click(object sender, RoutedEventArgs e)
+    private void MenuImport_Click(object sender, RoutedEventArgs e)
     {
+        var store = ChooseStore("Importer les vues");
+        if (store is null)
+        {
+            return;
+        }
+
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Importer les vues",
@@ -236,7 +482,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var count = _metadataStore.Import(dialog.FileName);
+            var count = store.Import(dialog.FileName);
 
             foreach (var entry in _fileEntries)
             {
@@ -259,294 +505,5 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
-    }
-}
-
-public class SeriesEntry
-{
-    private readonly List<FileEntry> _entries = [];
-
-    public SeriesEntry(string name)
-    {
-        Name = name;
-    }
-
-    public string Name { get; }
-
-    public void RegisterEntry(FileEntry entry)
-    {
-        _entries.Add(entry);
-    }
-
-    public IReadOnlyList<FileEntry> Entries => _entries;
-}
-
-public partial class FileEntry : INotifyPropertyChanged
-{
-    private readonly string _file;
-    private string _seriesName = "UNKNOWN";
-    private int _season;
-    private int _episode;
-    private readonly MetadataStore _metadataStore;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    public FileEntry(string file, MetadataStore metadataStore)
-    {
-        _file = file;
-        _metadataStore = metadataStore;
-        Parse();
-    }
-
-    public string FileName => Path.GetFileName(_file);
-    public string SeriesName => _seriesName;
-    public string Episode => string.Format("S{0:D2}E{1:D2}", _season, _episode);
-    public DateTime CreationTime => File.GetCreationTime(_file);
-    public string FullPath => _file;
-    public string RelativePath => Path.GetRelativePath(_metadataStore.BasePath, _file).Replace('\\', '/');
-    public int ViewCount => _metadataStore.GetViewCount(RelativePath);
-    public DateTime? LastWatched => _metadataStore.GetLastWatched(RelativePath);
-
-    [GeneratedRegex("S(?<season>[0-9]{1,2})E(?<episode>[0-9]{1,2})", RegexOptions.IgnoreCase)]
-    private static partial Regex EpisodeRegex();
-
-    [GeneratedRegex(@"\.(?<season>[0-9])(?<episode>[0-9]{2})\.", RegexOptions.IgnoreCase)]
-    private static partial Regex ShortEpisodeRegex();
-
-    private void Parse()
-    {
-        var folder = Path.GetDirectoryName(_file);
-        _seriesName = (folder is not null ? Directory.GetParent(folder) : null)?.Name ?? "UNKNOWN";
-
-        var match = EpisodeRegex().Match(FileName);
-        if (match.Success)
-        {
-            _season = int.Parse(match.Groups["season"].Value);
-            _episode = int.Parse(match.Groups["episode"].Value);
-        }
-        else
-        {
-            var shortMatch = ShortEpisodeRegex().Match(FileName);
-            if (shortMatch.Success)
-            {
-                _season = int.Parse(shortMatch.Groups["season"].Value);
-                _episode = int.Parse(shortMatch.Groups["episode"].Value);
-            }
-        }
-    }
-
-    public void Open()
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(FullPath)
-            {
-                UseShellExecute = true
-            });
-            _metadataStore.RecordView(RelativePath);
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ViewCount)));
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            System.Windows.MessageBox.Show(
-                $"No application is associated with the file extension for '{FileName}'.",
-                "Cannot Open File",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Warning);
-        }
-    }
-
-    public void ResetViewCount()
-    {
-        _metadataStore.ResetView(RelativePath);
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ViewCount)));
-    }
-
-    /// <summary>Re-raises metadata-backed properties after the store changed behind this entry (e.g. import).</summary>
-    public void RefreshMetadata()
-    {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ViewCount)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LastWatched)));
-    }
-}
-
-public class MetadataRoot
-{
-    public Dictionary<string, FileMetadata> Files { get; set; } = new();
-}
-
-public class FileMetadata
-{
-    public int ViewCount { get; set; }
-    public DateTime? LastWatched { get; set; }
-}
-
-public class MetadataStore
-{
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    };
-
-    private const string LegacyFileName = ".lastAdded.meta.json";
-
-    private readonly string _jsonPath;
-    private readonly string _legacyJsonPath;
-    private MetadataRoot _data;
-
-    /// <param name="basePath">Library root; keys are relative to it.</param>
-    /// <param name="storageDirectory">Where the metadata file lives. Defaults to %LOCALAPPDATA%\LastAdded.</param>
-    public MetadataStore(string basePath, string? storageDirectory = null)
-    {
-        BasePath = basePath;
-        _legacyJsonPath = Path.Combine(basePath, LegacyFileName);
-        _jsonPath = Path.Combine(storageDirectory ?? GetDefaultStorageDirectory(), GetFileName(basePath));
-        _data = Load();
-    }
-
-    /// <summary>Raised when the metadata file could not be written.</summary>
-    public event Action<Exception>? SaveFailed;
-
-    public string BasePath { get; }
-
-    /// <summary>Full path of the metadata file in use.</summary>
-    public string StoragePath => _jsonPath;
-
-    public static string GetDefaultStorageDirectory() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LastAdded");
-
-    // One file per library root, so different Series folders do not share counters.
-    private static string GetFileName(string basePath)
-    {
-        var normalized = Path.GetFullPath(basePath).TrimEnd('\\', '/').ToUpperInvariant();
-        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized));
-        return $"meta-{Convert.ToHexString(hash, 0, 8)}.json";
-    }
-
-    public int GetViewCount(string relativePath) =>
-        _data.Files.TryGetValue(relativePath, out var meta) ? meta.ViewCount : 0;
-
-    public DateTime? GetLastWatched(string relativePath) =>
-        _data.Files.TryGetValue(relativePath, out var meta) ? meta.LastWatched : null;
-
-    public void RecordView(string relativePath) => RecordViews([relativePath]);
-
-    /// <summary>Adds one view to every given file in a single read-modify-write cycle.</summary>
-    public void RecordViews(IEnumerable<string> relativePaths)
-    {
-        _data = Load();
-        var now = DateTime.Now;
-
-        foreach (var relativePath in relativePaths.Distinct())
-        {
-            if (!_data.Files.TryGetValue(relativePath, out var meta))
-            {
-                meta = new FileMetadata();
-                _data.Files[relativePath] = meta;
-            }
-
-            meta.ViewCount++;
-            meta.LastWatched = now;
-        }
-
-        Save();
-    }
-
-    public void ResetView(string relativePath) => ResetViews([relativePath]);
-
-    /// <summary>Removes the view data of every given file in a single read-modify-write cycle.</summary>
-    public void ResetViews(IEnumerable<string> relativePaths)
-    {
-        _data = Load();
-
-        foreach (var relativePath in relativePaths)
-        {
-            _data.Files.Remove(relativePath);
-        }
-
-        Save();
-    }
-
-    /// <summary>Writes all metadata to <paramref name="exportPath"/>. Throws on I/O failure.</summary>
-    public void Export(string exportPath)
-    {
-        _data = Load();
-        WriteJson(exportPath, _data);
-    }
-
-    /// <summary>
-    /// Merges the metadata in <paramref name="importPath"/> into the store: entries present in the
-    /// file overwrite existing ones, other entries are kept. Returns the number of entries imported.
-    /// Throws if the file is unreadable or not valid metadata; the store is left untouched in that case.
-    /// </summary>
-    public int Import(string importPath)
-    {
-        var json = File.ReadAllText(importPath);
-        var imported = JsonSerializer.Deserialize<MetadataRoot>(json, JsonOptions);
-        if (imported?.Files is null)
-        {
-            throw new JsonException("The file does not contain metadata.");
-        }
-
-        _data = Load();
-
-        foreach (var (relativePath, meta) in imported.Files)
-        {
-            if (meta is null)
-            {
-                continue;
-            }
-
-            _data.Files[relativePath] = meta;
-        }
-
-        Save();
-        return imported.Files.Count;
-    }
-
-    private MetadataRoot Load()
-    {
-        // Prefer the local file; fall back to a pre-1.2 file next to the media (migration).
-        foreach (var path in new[] { _jsonPath, _legacyJsonPath })
-        {
-            try
-            {
-                if (File.Exists(path))
-                {
-                    var json = File.ReadAllText(path);
-                    return JsonSerializer.Deserialize<MetadataRoot>(json, JsonOptions) ?? new MetadataRoot();
-                }
-            }
-            catch
-            {
-                // Corrupt or unreadable — reset to empty metadata
-                return new MetadataRoot();
-            }
-        }
-
-        return new MetadataRoot();
-    }
-
-    private void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_jsonPath)!);
-            WriteJson(_jsonPath, _data);
-        }
-        catch (Exception ex)
-        {
-            // Persistence is skipped, but the application keeps running; the UI decides how to tell the user.
-            SaveFailed?.Invoke(ex);
-        }
-    }
-
-    private static void WriteJson(string path, MetadataRoot data)
-    {
-        var json = JsonSerializer.Serialize(data, JsonOptions);
-        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
-        using var writer = new StreamWriter(stream, System.Text.Encoding.UTF8);
-        writer.Write(json);
     }
 }
